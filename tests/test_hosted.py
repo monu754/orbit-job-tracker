@@ -32,6 +32,7 @@ class HostedTest(unittest.TestCase):
         self.assertEqual(os.environ["SECURE_COOKIE"], "1")
         self.assertEqual(os.environ["ORIGINS"], "https://orbit.example.org")
         self.assertEqual(make_url(os.environ["DATABASE_URL"]).query["sslmode"], "verify-full")
+        self.assertTrue(Path(make_url(os.environ["DATABASE_URL"]).query["sslrootcert"]).is_file())
 
     def test_static_mount_and_private_extension(self):
         def require_account():
