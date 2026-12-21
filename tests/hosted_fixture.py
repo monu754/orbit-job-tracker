@@ -13,6 +13,7 @@ origin = "http://127.0.0.1:18012"
 os.environ.update(
     DATABASE_URL=f"sqlite:///{tmp.as_posix()}/test.db", ORIGINS=origin,
     ORBIT_HOSTED="1", ALLOW_SIGNUP="1", SECURE_COOKIE="1",
+    ORBIT_AUTH_URL="https://example.org/auth",
     ORBIT_LOCAL_APPLY="0", GREENHOUSE="", LEVER="", LLM_API_KEY="",
 )
 from backend import discovery, main
@@ -32,6 +33,13 @@ def posting(board, lever, single):
     return [item]
 
 discovery.fetch = posting
+main.email_codes.deliver = lambda email, entry: setattr(entry, "ready", True)
+def verify_fixture(email, code):
+    # Allow the browser to exercise reset immediately after signup.
+    main.email_codes._sends.clear()
+    return code == "012345"
+
+main.email_codes.verify_identity = verify_fixture
 with Session() as db:
     user = User(email="test@example.org", password=main.hasher.hash("fixture-password"),
                 auto=0, profile=dict(name="Test Person", email="test@example.org",

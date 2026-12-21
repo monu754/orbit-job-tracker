@@ -121,12 +121,31 @@ const html =
     await p.getByRole("heading", { name: "Create your account" }).waitFor();
     const signupEmail = "new-workspace@example.org";
     const signOut = p.getByRole("button", { name: "Sign out" });
-    for (const action of ["register", "login"]) {
+    for (const action of ["register", "reset", "login"]) {
+      if (action === "reset") {
+        await p.getByRole("button", { name: "Forgot password?" }).click();
+      }
       await p.fill("[name=email]", signupEmail);
-      await p.fill("[name=password]", "new-fixture-password");
+      const password = action === "register" ? "new-fixture-password" : "changed-fixture-password";
+      if (action !== "login") {
+        await p.click("form .primary");
+        await p.fill("[name=code]", "012345");
+        assert.ok(await p.locator("[name=email]").isEditable() === false);
+        await p.fill("[name=password]", password);
+        await p.fill("[name=confirm]", "deliberate-mismatch");
+        await p.click("form .primary");
+        await p.getByText("Passwords do not match.").waitFor();
+        await p.fill("[name=confirm]", password);
+      }
+      await p.fill("[name=password]", password);
       const submitted = p.waitForResponse((r) => r.url() === origin + "/api/auth/" + action);
       await p.click("form .primary");
       assert.equal((await submitted).status(), 200);
+      if (action === "reset") {
+        await p.getByText(/Password updated/).waitFor();
+        assert.equal((await browser.request.get(origin + "/api/state")).status(), 401);
+        continue;
+      }
       await signOut.waitFor();
       const workspace = await (await browser.request.get(origin + "/api/state")).json();
       assert.equal(workspace.email, signupEmail);
@@ -136,7 +155,7 @@ const html =
       await signOut.click();
       await create.waitFor();
     }
-    console.log("Hosted signup, empty private workspace, logout and repeat login passed.");
+    console.log("Hosted verified signup, workspace isolation, password reset and repeat login passed.");
     await p.fill("[name=email]", "test@example.org");
     await p.fill("[name=password]", "fixture-password");
     await p.click("form .primary");

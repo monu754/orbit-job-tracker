@@ -5,6 +5,7 @@ import threading
 import time
 from collections import defaultdict, deque
 from contextlib import asynccontextmanager
+from typing import Literal
 from urllib.parse import quote
 
 from argon2 import PasswordHasher
@@ -22,6 +23,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.exc import IntegrityError
 
+from . import email_codes
 from .answers import Answers, application_profile, defaults
 from .apply import application_data, destination, launch, progress
 from .assistant import answer, classify_sections
@@ -110,8 +112,17 @@ def owned(db, table, id, u):
     return item
 
 
-class Auth(BaseModel):
+class Address(BaseModel):
     email: str = Field(max_length=254, pattern=r"^\S+@\S+\.\S+$")
+
+
+class CodeRequest(Address):
+    purpose: Literal["register", "reset"]
+
+
+class Auth(Address):
+    ticket: str = Field("", max_length=64)
+    code: str = Field("", max_length=6)
     password: str = Field(min_length=10, max_length=200)
     newPassword: str | None = Field(None, min_length=10, max_length=200)
 
@@ -122,7 +133,24 @@ def signup_enabled():
 
 @app.get("/api/auth/options")
 def auth_options():
-    return {"allowSignup": signup_enabled()}
+    codes = email_codes.configured()
+    return {"allowSignup": signup_enabled() and (codes or os.getenv("ORBIT_HOSTED") != "1"),
+            "emailCodes": codes}
+
+
+@app.post("/api/auth/request-code")
+def request_code(data: CodeRequest, req: Request, tasks: BackgroundTasks, db=Depends(database)):
+    if data.purpose == "register" and not signup_enabled():
+        raise HTTPException(403, "Account creation is disabled")
+    if not email_codes.configured():
+        raise HTTPException(503, email_codes.UNAVAILABLE)
+    email = data.email.lower()
+    entry = email_codes.reserve(email, data.purpose, req.client.host)
+    exists = db.query(User.id).filter_by(email=email).first() is not None
+    # Same response and cooldown whether or not this address has an account.
+    if exists == (data.purpose == "reset"):
+        tasks.add_task(email_codes.deliver, email, entry)
+    return {"ticket": entry.ticket}
 
 
 def limit_registration(host):
@@ -147,6 +175,18 @@ def auth(mode: str, data: Auth, req: Request, response: Response, db=Depends(dat
             raise HTTPException(403, "Account creation is disabled")
         if os.getenv("ORBIT_HOSTED") == "1":
             limit_registration(req.client.host)
+        if os.getenv("ORBIT_HOSTED") == "1" or email_codes.configured():
+            email_codes.consume(email, mode, data.ticket, data.code)
+    if mode == "reset":
+        email_codes.consume(email, mode, data.ticket, data.code)
+        u = db.query(User).filter_by(email=email).first()
+        if not u:
+            raise HTTPException(400, email_codes.INVALID)
+        u.password = hasher.hash(data.password)
+        db.query(Login).filter_by(owner=u.id).delete()
+        db.commit()
+        response.delete_cookie("orbit")
+        return
     failures = attempts[req.client.host]
     while failures and failures[0] < time.time() - 300:
         failures.popleft()

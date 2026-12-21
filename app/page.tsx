@@ -71,46 +71,117 @@ function Brand() {
     </div>
   );
 }
-function Login({
-  login,
-  busy,
-}: {
-  login: (mode: string, body: unknown) => void;
-  busy: boolean;
-}) {
-  const [reg, set] = useState(false);
-  const [allowSignup, setAllowSignup] = useState<boolean>();
+function Login({ onSuccess }: { onSuccess: () => Promise<void> }) {
+  type Mode = "login" | "register" | "reset";
+  const [mode, setMode] = useState<Mode>("login");
+  const [options, setOptions] = useState<{
+    allowSignup: boolean;
+    emailCodes: boolean;
+  }>();
+  const [email, setEmail] = useState("");
+  const [ticket, setTicket] = useState("");
+  const [wait, setWait] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const login = mode === "login";
+  const reset = mode === "reset";
+  const request = !login && options?.emailCodes && !ticket;
   useEffect(() => {
     let active = true;
     api("auth/options")
-      .then((options) => {
-        if (active) setAllowSignup(options.allowSignup === true);
+      .then((value) => {
+        if (active) setOptions(value);
       })
       .catch(() => {
-        if (active) setAllowSignup(false);
+        if (active)
+          setError("Could not load account options. Refresh to retry.");
       });
     return () => {
       active = false;
     };
   }, []);
+  useEffect(() => {
+    if (!wait) return;
+    const timer = window.setTimeout(() => setWait(wait - 1), 1000);
+    return () => window.clearTimeout(timer);
+  }, [wait]);
+  function change(next: Mode) {
+    setMode(next);
+    setTicket("");
+    setWait(0);
+    setError("");
+    setNotice("");
+  }
+  async function submit(form?: FormData) {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      if (request || !form) {
+        const response = await api("auth/request-code", {
+          email,
+          purpose: mode,
+        });
+        setTicket(response.ticket);
+        setWait(60);
+        return;
+      }
+      const password = form.get("password");
+      if (ticket && password !== form.get("confirm"))
+        throw Error("Passwords do not match.");
+      await api("auth/" + mode, {
+        email,
+        password,
+        ticket,
+        code: form.get("code") || "",
+      });
+      if (reset) {
+        change("login");
+        setNotice("Password updated. Sign in with your new password.");
+      } else await onSuccess();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
   return (
     <main className="login">
       <div className="authSide">
         <Brand />
         <form
+          key={mode + ticket}
           onSubmit={(e) => {
             e.preventDefault();
-            login(
-              reg ? "register" : "login",
-              Object.fromEntries(new FormData(e.currentTarget)),
-            );
+            void submit(new FormData(e.currentTarget));
           }}
         >
-          <h1>{reg ? "Create your account" : "Welcome back"}</h1>
-          <p>
-            {reg
-              ? "Start with your own private job search workspace."
-              : "Sign in to your job search workspace."}
+          <h1>
+            {login
+              ? "Welcome back"
+              : reset
+                ? ticket
+                  ? "Set a new password"
+                  : "Forgot password?"
+                : ticket
+                  ? "Verify your email"
+                  : "Create your account"}
+          </h1>
+          <p aria-live="polite">
+            {notice ||
+              (ticket
+                ? reset
+                  ? "If this address has an account, check your inbox for a six-digit code."
+                  : "Check your inbox for a six-digit code. Already registered? Sign in instead."
+                : login
+                  ? "Sign in to your job search workspace."
+                  : reset
+                    ? "Enter your account email to request a reset code."
+                    : request
+                      ? "Verify your email to open a private workspace."
+                      : "Start with your own private job search workspace.")}
           </p>
           <label>
             Email address
@@ -121,32 +192,100 @@ function Login({
               autoComplete="email"
               placeholder="you@example.com"
               required
+              readOnly={!!ticket || busy}
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
             />
           </label>
-          <label>
-            Password
-            <input
-              key={reg ? "new" : "current"}
-              name="password"
-              type="password"
-              minLength={10}
-              maxLength={200}
-              placeholder="At least 10 characters"
-              autoComplete={reg ? "new-password" : "current-password"}
-              required
-            />
-          </label>
-          <button disabled={busy} className="primary">
-            {reg ? "Create account" : "Sign in"} <ArrowRight />
+          {ticket && (
+            <label>
+              Email code
+              <input
+                name="code"
+                inputMode="numeric"
+                pattern="[0-9]{6}"
+                maxLength={6}
+                autoComplete="one-time-code"
+                placeholder="6-digit code"
+                required
+                autoFocus
+              />
+              <small>
+                The email may call it a sign-in code. It expires in five
+                minutes.
+              </small>
+            </label>
+          )}
+          {!request && (
+            <label>
+              {reset ? "New password" : "Password"}
+              <input
+                name="password"
+                type="password"
+                minLength={10}
+                maxLength={200}
+                placeholder="At least 10 characters"
+                autoComplete={login ? "current-password" : "new-password"}
+                required
+              />
+            </label>
+          )}
+          {ticket && (
+            <label>
+              Confirm password
+              <input
+                name="confirm"
+                type="password"
+                minLength={10}
+                maxLength={200}
+                autoComplete="new-password"
+                required
+              />
+            </label>
+          )}
+          {error && <div role="alert">{error}</div>}
+          <button disabled={busy} className="primary" type="submit">
+            {busy
+              ? "Please wait…"
+              : request
+                ? reset
+                  ? "Send reset code"
+                  : "Send verification code"
+                : login
+                  ? "Sign in"
+                  : reset
+                    ? "Reset password"
+                    : "Create account"}{" "}
+            <ArrowRight />
           </button>
-          {allowSignup && (
+          {login && options?.emailCodes && (
+            <button
+              type="button"
+              className="link"
+              disabled={busy}
+              onClick={() => change("reset")}
+            >
+              Forgot password?
+            </button>
+          )}
+          {ticket && (
+            <button
+              type="button"
+              className="link"
+              disabled={busy || wait > 0}
+              onClick={() => void submit()}
+            >
+              {wait ? "Resend code in " + wait + "s" : "Resend code"}
+            </button>
+          )}
+          {(!login || options?.allowSignup) && (
             <button
               type="button"
               className="outline"
               disabled={busy}
-              onClick={() => set(!reg)}
+              onClick={() => change(login ? "register" : "login")}
             >
-              {reg ? "Back to sign in" : "Create account"}
+              {login ? "Create account" : "Back to sign in"}
             </button>
           )}
         </form>
@@ -545,14 +684,10 @@ export default function Page() {
           </div>
         ) : (
           <Login
-            busy={busy}
-            login={(m, b) =>
-              run(async () => {
-                await api("auth/" + m, b);
-                await reload();
-                go("Overview");
-              })
-            }
+            onSuccess={async () => {
+              await reload();
+              go("Overview");
+            }}
           />
         )}
         {alert}

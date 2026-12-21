@@ -2,6 +2,16 @@
 
 [Setup and startup](../README.md) · [Configuration](DEVELOPMENT.md) · [Apply and review](#apply-and-review) · [Backup and restore](#backup-and-restore)
 
+## Accounts and recovery
+
+On a hosted installation, choose **Create account**, enter your email and select **Send verification code**. Keep the tab open. Enter the six-digit code and choose a password of 10–200 characters. Orbit creates your workspace only after verification.
+
+To recover an existing account, select **Forgot password?**, enter the account email and choose **Send reset code**. Enter the code in the same tab and confirm your new password. Changing the password signs out existing sessions. Sign in again to access the same workspace.
+
+The email may describe the code as a sign-in code. Never share it. Check spam if the message is missing. After one minute you can request another code. Only the latest request works. A code expires after five minutes or five failed guesses. If you refresh the page, start again. Ignore unexpected codes. Requesting one does not change your password.
+
+Local desktop installs without an email provider use direct signup and have no email recovery option.
+
 ## Build your profile
 
 Open **My resumes** and select one or more text-based PDF or DOCX files. Each file can be up to 8 MB. Use OCR on image scans before upload. Review the first readable file and choose **Save profile & recalculate** only when you want to replace the active profile. The other uploads remain available for comparison. Check names, links, dates, degree, skills, bullet breaks and section headings.

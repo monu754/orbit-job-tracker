@@ -57,11 +57,13 @@ npm run build
 ### Sign in and check your first application
 
 1. Wait for the launcher to open [Orbit on port 3000](http://127.0.0.1:3000). Leave the terminal running. The API creates the database tables at startup.
-2. Choose **Create account**. Enter your email and a password of 10–200 characters. A fresh installation has no preset account.
+2. Choose **Create account**. Enter your email and a password of 10–200 characters. Hosted Orbit checks your email with a six-digit code first. A fresh installation has no preset account.
 3. Try **Add application** with company `Example Labs`, role `Software Engineering Intern` and description `Build a Python API and write SQL queries.` Leave the URL blank and choose **Save application**.
 4. Open **Applications**. The example should appear as **Saved** and remain there after a browser refresh. Manual records without verification stay out of the verified feed. This check requires no employer account or submission.
 5. In **My resumes**, upload a text-based PDF or DOCX, review the extracted details and choose **Save profile & recalculate**. Open the saved role to review the tailored PDF and suggested changes.
 6. To find real openings, go to **Technical jobs** or **Sales jobs** and choose **Refresh feeds**. Open a match to check the employer's requirements and compare your resumes.
+
+Hosted users can choose **Forgot password?** to recover an account by email. See [account recovery](docs/USER_GUIDE.md#accounts-and-recovery) and [email configuration](docs/DEVELOPMENT.md#email-codes).
 
 ## Daily startup
 

@@ -58,6 +58,7 @@ Copy [.env.example](../.env.example) to `.env` once. Keep existing settings when
 | `API_ORIGIN` | `http://127.0.0.1:8010` | FastAPI origin used by Next.js rewrites. Set it before `npm run build`. |
 | `ORIGINS` | `http://127.0.0.1:3000,http://localhost:3000` | Comma-separated allowed browser origins. |
 | `ALLOW_SIGNUP` | Local `1`, hosted `0` | Set to `1` to show **Create account** and allow new accounts. Set to `0` for an existing-account-only deployment. |
+| `ORBIT_AUTH_URL` | Empty | Server-side Neon Auth base URL. Required for hosted registration and email recovery. |
 | `SECURE_COOKIE` | `0` | Use `1` with HTTPS. Keep `0` on local HTTP. |
 | `ORBIT_LOCAL_APPLY` | `0` | Set to `1` only on a personal desktop with Playwright Chromium installed. |
 | `GREENHOUSE`, `LEVER` | Built-in board lists | Use comma-separated public board identifiers without spaces. Leave commented for defaults. An empty value disables that provider. |
@@ -123,7 +124,17 @@ Expect `All autofill checks passed.` and `Isolated browser workflow passed`. The
 
 The Dockerfile builds a static Next.js export with `NEXT_PUBLIC_ORBIT_HOSTED=1` and runs one FastAPI process serving both the UI and API. Set the private PostgreSQL connection in `DATABASE_URL` and provide the exact HTTPS site origin through `RENDER_EXTERNAL_URL` or `ORBIT_PUBLIC_URL`. This mode requires TLS, disables local process launches, and serves a site-specific browser extension to signed-in users at `/api/extension`. The health endpoint is `/healthz`.
 
-For open registration, set `ALLOW_SIGNUP=1` on the web service and redeploy. The sign-in page reads `GET /api/auth/options` at runtime. Anyone with access to the site can create an independent workspace with an email address and password. Email ownership is not verified. Hosted registration allows ten attempts per client address per five minutes per process. Users share the service's compute and storage quotas. Changing the setting back to `0` keeps existing accounts and sign-in available.
+### Email codes
+
+1. Enable [Neon Auth email OTP](https://neon.com/docs/auth/guides/plugins/email-otp) for the correct branch. Enable email sign-in and signup, choose OTP verification and add the exact HTTPS site origin to the trusted domains. For development with email, trust the first entry in `ORIGINS` too.
+2. Set `ORBIT_AUTH_URL` in the service environment to the branch's full Auth base URL ending in `/auth`. Use a dedicated SMTP sender for sustained production traffic. The shared sender is for testing. Keep provider settings out of Git.
+3. Set `ALLOW_SIGNUP=1` and redeploy. Check `GET /api/auth/options` for `emailCodes` and `allowSignup`. Disabling signup keeps reset available. Without a provider URL, hosted signup and reset are disabled and existing users can sign in. Desktop signup works offline.
+
+Orbit uses the provider's sign-in OTP to verify inbox ownership even for existing Orbit accounts. Neon receives the address and code and can create an email identity. Passwords remain in Orbit as Argon2 hashes. No provider session goes to the browser. Orbit binds each request to an email, purpose and random ticket. Reset and registration requests return the same ticket format regardless of account existence. A successful reset revokes Orbit sessions.
+
+Run one worker. Restarts discard pending tickets and in-memory rate limits. Codes last up to five minutes with five guesses. Requests are limited to one per address per minute, ten per client and 100 total per five minutes. Users share compute, storage and mail quotas. For multiple workers move tickets and limits to shared storage first.
+
+The Python tests use a simulated mail transport. The hosted Chromium test also exercises verified signup, mismatched passwords, recovery and login using a synthetic inbox. For a delivery check, request a code for an account you control and check the inbox. Provider acceptance alone does not confirm delivery.
 
 To test one-click Apply, build the hosted frontend, then run `node tests/hosted_apply.cjs out` from the repository root with port 18012 free and Playwright Chromium installed. The suite uses a temporary database, the real extension ZIP and a local mock form. It blocks external delivery and checks attachment bytes, saved answers, stale requests, verification challenges, consent and submission count.
 

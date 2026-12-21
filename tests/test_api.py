@@ -8,6 +8,8 @@ from unittest.mock import patch
 tmp = tempfile.TemporaryDirectory()
 os.environ["DATABASE_URL"] = "sqlite:///" + tmp.name.replace("\\", "/") + "/test.db"
 os.environ["ALLOW_SIGNUP"] = "1"
+os.environ["ORBIT_AUTH_URL"] = ""
+os.environ["ORBIT_HOSTED"] = "0"
 from fastapi.testclient import TestClient
 
 from backend.answers import application_profile
@@ -51,7 +53,9 @@ class TestWorkspace(unittest.TestCase):
         first = dict(auth, email="hosted-first@example.org")
         second = dict(auth, email="hosted-second@example.org")
         with (
-            patch.dict(os.environ, ORBIT_HOSTED="1", ALLOW_SIGNUP="0"),
+            patch.dict(os.environ, ORBIT_HOSTED="1", ALLOW_SIGNUP="0", ORBIT_AUTH_URL="https://example.org/auth"),
+            patch.object(main.email_codes, "deliver", lambda email, entry: setattr(entry, "ready", True)),
+            patch.object(main.email_codes, "verify_identity", return_value=True),
             patch.object(main, "origins", [origin]),
             patch.object(main, "secure", True),
             patch.dict(main.signup_attempts, clear=True),
@@ -60,10 +64,15 @@ class TestWorkspace(unittest.TestCase):
             self.assertFalse(c.get("/api/auth/options").json()["allowSignup"])
             self.assertEqual(c.post(signup, json=first).status_code, 403)
             os.environ["ALLOW_SIGNUP"] = "1"
-            self.assertEqual(c.get("/api/auth/options").json(), {"allowSignup": True})
+            self.assertEqual(c.get("/api/auth/options").json(), {"allowSignup": True, "emailCodes": True})
             self.assertEqual(c.post(signup, json=first, headers={"origin": "https://other.example.org"}).status_code, 403)
             self.assertEqual(c.post(signup, json=dict(first, password="short")).status_code, 422)
-            response = c.post(signup, json=first)
+            def verified(account):
+                payload = dict(email=account["email"], purpose="register")
+                ticket = c.post("/api/auth/request-code", json=payload).json()["ticket"]
+                return dict(account, ticket=ticket, code="012345")
+
+            response = c.post(signup, json=verified(first))
             response.raise_for_status()
             for flag in ("secure", "httponly", "samesite=strict"):
                 self.assertIn(flag, response.headers["set-cookie"].lower())
@@ -72,9 +81,9 @@ class TestWorkspace(unittest.TestCase):
             jid = c.post("/api/jobs/0", json=job).json()
             c.post("/api/logout", json={}).raise_for_status()
             duplicate = dict(first, email=first["email"].upper())
-            self.assertEqual(c.post(signup, json=duplicate).status_code, 409)
+            self.assertEqual(c.post(signup, json=duplicate).status_code, 400)
             self.assertEqual(c.get("/api/state").status_code, 401)
-            c.post(signup, json=second).raise_for_status()
+            c.post(signup, json=verified(second)).raise_for_status()
             fresh = c.get("/api/state").json()
             for key in ("jobs", "resumes", "events"):
                 self.assertEqual(fresh[key], [])
@@ -86,9 +95,108 @@ class TestWorkspace(unittest.TestCase):
                 self.assertNotIn(first["email"].encode(), backup.read("workspace.json"))
             c.post("/api/logout", json={}).raise_for_status()
             for _ in range(7):
-                self.assertEqual(c.post(signup, json=duplicate).status_code, 409)
+                self.assertEqual(c.post(signup, json=duplicate).status_code, 400)
             self.assertEqual(c.post(signup, json=duplicate).status_code, 429)
             c.post("/api/auth/login", json=first).raise_for_status()
+            self.assertEqual(c.get("/api/state").json()["defaults"]["cgpa"], "8.5")
+
+    def test_email_recovery(self):
+        import httpx
+        import json
+        from collections import deque
+        from backend import main, email_codes
+
+        sent = []
+        now = [1000]
+        account = dict(auth, email="recovery@example.org")
+        address = account["email"]
+        origin = "https://orbit.example.org"
+        ask = "/api/auth/request-code"
+        signup = "/api/auth/register"
+        reset = "/api/auth/reset"
+        login = "/api/auth/login"
+
+        def provider(req):
+            self.assertEqual(req.headers["origin"], origin)
+            body = json.loads(req.content)
+            if req.url.path == "/auth/email-otp/send-verification-otp":
+                self.assertEqual(body, {"type": "sign-in", "email": address})
+                sent.append(body)
+                return httpx.Response(200, json={"success": True})
+            self.assertEqual(req.url.path, "/auth/sign-in/email-otp")
+            self.assertEqual(set(body), {"email", "otp"})
+            if body["otp"] == "000000":
+                return httpx.Response(400, json={})
+            user = dict(email=address if body["otp"] != "111111" else "other@example.org",
+                        emailVerified=body["otp"] != "222222")
+            return httpx.Response(200, json={"user": user, "token": "never-forward"})
+
+        real_client = httpx.Client
+
+        def mock_client(**kwargs):
+            return real_client(transport=httpx.MockTransport(provider), **kwargs)
+
+        with (
+            patch.dict(os.environ, ORBIT_HOSTED="1", ORIGINS=origin),
+            patch.object(main, "origins", [origin]),
+            patch.object(email_codes, "_sends", deque()),
+            patch.object(email_codes, "_pending", {}),
+            patch.object(email_codes, "time") as clock,
+            patch.dict(main.signup_attempts, clear=True),
+            TestClient(app, base_url=origin, headers={"x-orbit": "1", "origin": origin}) as c,
+            patch.object(httpx, "Client", mock_client),
+        ):
+            clock.monotonic.side_effect = lambda: now[0]
+            self.assertFalse(c.get("/api/auth/options").json()["allowSignup"])
+            self.assertEqual(c.post(signup, json=account).status_code, 503)
+            os.environ["ORBIT_AUTH_URL"] = "https://provider.example.org/auth"
+            self.assertEqual(c.post(signup, json=account).status_code, 400)
+            body = dict(purpose="register", email=address.upper())
+            result = c.post(ask, json=body).json()
+            self.assertEqual(list(result), ["ticket"])
+            self.assertEqual(len(sent), 1)
+            self.assertEqual(c.post(ask, json=body).status_code, 429)
+            self.assertEqual(c.get("/api/state").status_code, 401)
+            with Session() as db:
+                self.assertIsNone(db.query(User).filter_by(email=address).first())
+            valid = dict(account, **result, code="012345")
+            self.assertEqual(c.post(reset, json=valid).status_code, 400)
+            self.assertEqual(c.post(signup, json=dict(valid, email="other@example.org")).status_code, 400)
+            for code in ("000000", "111111", "222222"):
+                self.assertEqual(c.post(signup, json=dict(valid, code=code)).status_code, 400)
+            registered = c.post(signup, json=valid)
+            registered.raise_for_status()
+            self.assertNotIn("never-forward", registered.text)
+            old_session = c.cookies.get("orbit")
+            c.post("/api/autofill", json={"cgpa": "8.5"}).raise_for_status()
+            self.assertEqual(c.post(signup, json=valid).status_code, 400)
+            now[0] += 61
+            self.assertEqual(list(c.post(ask, json=body).json()), ["ticket"])
+            os.environ["ALLOW_SIGNUP"] = "0"
+            body["purpose"] = "reset"
+            unknown = c.post(ask, json=dict(body, email="unknown@example.org"))
+            self.assertEqual(list(unknown.json()), ["ticket"])
+            self.assertEqual(len(sent), 1)
+            now[0] += 61
+            change = dict(account, password="different-password", code="012345")
+            expired = dict(change, **c.post(ask, json=body).json())
+            now[0] += 301
+            self.assertEqual(c.post(reset, json=expired).status_code, 400)
+            locked = dict(change, **c.post(ask, json=body).json())
+            for _ in range(5):
+                self.assertEqual(c.post(reset, json=dict(locked, code="000000")).status_code, 400)
+            self.assertEqual(c.post(reset, json=locked).status_code, 400)
+            now[0] += 61
+            replacement = dict(change, **c.post(ask, json=body).json())
+            now[0] += 61
+            update = dict(change, **c.post(ask, json=body).json())
+            self.assertEqual(c.post(reset, json=replacement).status_code, 400)
+            c.post(reset, json=update).raise_for_status()
+            self.assertEqual(c.post(reset, json=update).status_code, 400)
+            self.assertEqual(c.get("/api/state").status_code, 401)
+            self.assertEqual(c.get("/api/state", headers={"cookie": "orbit=" + old_session}).status_code, 401)
+            self.assertEqual(c.post(login, json=account).status_code, 401)
+            c.post(login, json=dict(account, password=change["password"])).raise_for_status()
             self.assertEqual(c.get("/api/state").json()["defaults"]["cgpa"], "8.5")
 
     def test_availability(self):

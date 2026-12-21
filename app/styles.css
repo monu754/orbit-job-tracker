@@ -1087,6 +1087,17 @@ body:has(dialog[open]) {
 .authSide p {
   margin: -11px 0 10px;
 }
+.authSide small {
+  line-height: 1.5;
+  font-weight: 400;
+}
+.authSide [role="alert"] {
+  color: var(--red, #bc3838);
+  font-size: 14px;
+}
+.authSide .link {
+  justify-self: center;
+}
 .authSide input,
 .authSide button.primary,
 .authSide button.outline {
