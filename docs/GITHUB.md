@@ -14,10 +14,13 @@ Run `git status` from the root. If starting from a source ZIP with no Git histor
 git status --short
 git ls-files
 git check-ignore .env .local/sign-in.txt orbit.db .models/tokenizer.json
+git ls-files --cached --ignored --exclude-standard
 git remote -v
 ```
 
-The ignore check should print all four paths. Confirm that the tracked files include `.env.example` and exclude private environment files, databases, resumes, exports, logs, dependencies and build output. Ignore rules do not remove previously tracked content. If you find sensitive information, stop and resolve it before publishing. Check the author name and email on the commit with `git log -1 --format=fuller`.
+The ignore check should print all four paths. The second `git ls-files` command should print nothing. It detects tracked files that now match ignore rules. Review any results before publishing because adding a rule leaves previously tracked files in Git history. Check the author name and email on the commit with `git log -1 --format=fuller`.
+
+The root [`.gitignore`](../.gitignore) covers the frontend, backend, tests and extension. Keep local secrets in `.env` and private files such as screenshots, browser sessions and renamed exports under `.local/`. Keep `.env.example` free of real credentials. Review unfamiliar files with `git check-ignore -v -- path/to/file` to see which rule applies.
 
 For a new repository with no commits, stage and review the source first.
 

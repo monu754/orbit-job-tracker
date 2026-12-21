@@ -1,37 +1,69 @@
-# Dependencies, caches and build output
+# Shared across the frontend, backend, tests and browser extension.
+
+# Next.js, Node.js and TypeScript
 node_modules/
 .next/
 out/
+dist/
+build/
+.turbo/
+.vercel/
+.npm/
+.cache/
+*.tsbuildinfo
+next-env.d.ts
+
+# Python environments, package artifacts and local models
 .venv/
 venv/
 __pycache__/
 *.py[cod]
-*.tsbuildinfo
-next-env.d.ts
+*.egg-info/
+.mypy_cache/
 .models/
+*.onnx
+
+# Tests, coverage and Playwright browser state
 .ruff_cache/
 .pytest_cache/
 .coverage
+.coverage.*
+htmlcov/
+coverage.xml
 coverage/
 test-output/
 test-results/
 playwright-report/
+blob-report/
+**/playwright/.auth/
+storageState.json
+storage-state.json
 
-# Local configuration, credentials and editor state
+# Secrets and local service configuration
 .env*
 !.env.example
 .npmrc
 *.key
 *.pem
+*.p12
+*.pfx
+*.crx
+*.credentials.json
+credentials.json
+secrets.json
+
+# Logs, editor state and machine-specific tools
 *.log
+*.log.*
+*.swp
+*~
 .vscode/
 .idea/
 .DS_Store
 Thumbs.db
 .github/modernize/.runtime/
 
-# Personal workspaces, application documents and exports
-.local/
+# Local databases, journals and database backups
 *.db
 *.db-*
 *.db.*
@@ -39,6 +71,14 @@ Thumbs.db
 *.sqlite3
 *.sqlite-*
 *.sqlite3-*
+*.sqlite.*
+*.sqlite3.*
+*.dump
+*.sql.gz
+orbit*.sql
+
+# Personal workspaces, application documents and exports
+.local/
 *.pdf
 *.docx
 *.csv
@@ -48,3 +88,5 @@ orbit*.json
 workspace.json
 backups/
 uploads/
+exports/
+resumes/
