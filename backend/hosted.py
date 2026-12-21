@@ -1,6 +1,7 @@
 """Single-origin deployment. Never use the desktop defaults in this process."""
 
 import io
+import json
 import os
 import re
 from pathlib import Path
@@ -42,8 +43,17 @@ def attach(app, current, origin, directory):
     def extension(user=Depends(current)):
         stream = io.BytesIO()
         with ZipFile(stream, "w", compression=ZIP_DEFLATED) as archive:
-            for name in ("manifest.json", "worker.js", "form.js", "popup.js", "popup.html"):
+            for name in ("manifest.json", "worker.js", "form.js", "popup.js", "popup.html",
+                         "bridge.js", "fields.js", "autofill.js"):
                 content = (Path("extension") / name).read_text(encoding="utf-8")
+                if name == "manifest.json":
+                    manifest = json.loads(content)
+                    manifest.update(
+                        version="2.0.0",
+                        content_scripts=[{"matches": [origin + "/*"], "js": ["bridge.js"]}],
+                        host_permissions=["https://job-boards.greenhouse.io/*", "https://jobs.lever.co/*"],
+                    )
+                    content = json.dumps(manifest)
                 if name == "popup.js":
                     content = content.replace(
                         '["http://localhost:3000", "http://127.0.0.1:3000"]',

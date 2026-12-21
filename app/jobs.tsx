@@ -613,6 +613,7 @@ function Editor({ job }: { job: Partial<Job> }) {
     </form>
   );
 }
+const hosted = process.env.NEXT_PUBLIC_ORBIT_HOSTED === "1";
 type FillReport = {
   selections?: string[];
   confirmed?: string[];
@@ -623,6 +624,11 @@ type FillReport = {
 };
 function FillSummary({ report }: { report: FillReport }) {
   const reasons: Record<string, string> = {
+    changed:
+      "Could not verify this posting or attachment. Refresh and review before retrying.",
+    login: "Sign in again to prepare this application.",
+    install:
+      "Connect the Orbit extension in desktop Chrome or Edge, refresh Orbit and click Apply again.",
     blocked:
       "The page changed, access was restricted or a security check appeared. Continue manually.",
     missing:
@@ -698,7 +704,38 @@ export function JobPanel({ job, edit }: { job: Partial<Job>; edit: boolean }) {
     [draft, setDraft] = useState<TailoredInfo>(),
     [problem, setProblem] = useState(""),
     [attempt, retry] = useState(0),
+    [connected, connect] = useState(false),
     [report, setReport] = useState<FillReport | null>(null);
+  useEffect(() => {
+    if (!hosted || edit || !job.id) return;
+    const check = () =>
+      connect(document.documentElement.dataset.orbitApply === "2");
+    check();
+    const observer = new MutationObserver(check);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-orbit-apply"],
+    });
+    const receive = (event: Event) => {
+      const { job: id, result } = JSON.parse((event as CustomEvent).detail);
+      if (id !== job.id) return;
+      setReport({ ...result, pending: false });
+      void reload().catch((e) => toast(e.message));
+    };
+    window.addEventListener("orbit:result", receive);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("orbit:result", receive);
+    };
+  }, [edit, job.id]);
+  useEffect(() => {
+    if (!hosted || !report?.pending) return;
+    const timer = setTimeout(
+      () => setReport({ pending: false, reason: "unknown" }),
+      110000,
+    );
+    return () => clearTimeout(timer);
+  }, [report?.pending]);
   useEffect(() => {
     if (edit || !job.id || !job.tailorKey) return;
     let stopped = false;
@@ -731,7 +768,7 @@ export function JobPanel({ job, edit }: { job: Partial<Job>; edit: boolean }) {
     };
   }, [edit, job.id, job.tailorKey, attempt, source]);
   useEffect(() => {
-    if (edit || !job.id || !job.applyUrl) return;
+    if (hosted || edit || !job.id || !job.applyUrl) return;
     let stopped = false,
       timer: ReturnType<typeof setTimeout>;
     const poll = async () => {
@@ -766,6 +803,12 @@ export function JobPanel({ job, edit }: { job: Partial<Job>; edit: boolean }) {
   const file = auto ? tailored : d.resumes.find((r) => r.id === version);
   const waiting = auto && !tailored;
   const canApply = !!j.applyUrl && verified(j);
+  const applyRequest = {
+    ...(auto
+      ? { tailorKey: tailored?.revision, source }
+      : { resume: file?.id ?? null }),
+    destination: j.applyUrl,
+  };
   async function prepare() {
     const data = file
       ? await fetch("/api/resumes/" + file.id).then((r) => {
@@ -976,20 +1019,29 @@ export function JobPanel({ job, edit }: { job: Partial<Job>; edit: boolean }) {
             <button
               className="primary"
               disabled={busy || waiting || !!report?.pending || !d.profile.name}
+              data-orbit-request={
+                hosted
+                  ? JSON.stringify({ job: j.id, request: applyRequest })
+                  : undefined
+              }
               onClick={() =>
-                run(async () => {
-                  try {
-                    const result = await api("jobs/" + j.id + "/apply", {
-                      ...(auto
-                        ? { tailorKey: tailored!.revision, source }
-                        : { resume: file?.id ?? null }),
-                      destination: j.applyUrl,
-                    });
-                    setReport(result);
-                  } finally {
-                    await reload();
-                  }
-                }, "Autofill started. Review the browser before submitting.")
+                hosted
+                  ? setReport(
+                      connected
+                        ? { pending: true }
+                        : { pending: false, reason: "install" },
+                    )
+                  : run(async () => {
+                      try {
+                        const result = await api(
+                          "jobs/" + j.id + "/apply",
+                          applyRequest,
+                        );
+                        setReport(result);
+                      } finally {
+                        await reload();
+                      }
+                    }, "Autofill started. Review the browser before submitting.")
               }
             >
               <ShieldCheck />
@@ -999,6 +1051,28 @@ export function JobPanel({ job, edit }: { job: Partial<Job>; edit: boolean }) {
         </div>
         {canApply && j.applyUrl && (
           <>
+            {hosted &&
+              (connected ? (
+                <small>
+                  Orbit extension connected · Ready for browser autofill
+                </small>
+              ) : (
+                <div className="resumeNote">
+                  <strong>Set up one-click Apply</strong>
+                  <p>
+                    Use desktop Chrome or Edge. Extract the ZIP, enable
+                    Developer mode in Extensions, then choose Load unpacked and
+                    select the extracted folder. Refresh Orbit once.
+                  </p>
+                  <a className="link" href="/api/extension" download>
+                    Download Orbit extension
+                  </a>
+                  <p>
+                    On mobile, download the PDF and use Open listing to complete
+                    the form yourself.
+                  </p>
+                </div>
+              ))}
             <small>
               {d.profile.name
                 ? "Apply opens " +
@@ -1163,12 +1237,14 @@ export function JobPanel({ job, edit }: { job: Partial<Job>; edit: boolean }) {
               </button>
             </div>
           )}
-          <h3>Optional Chrome extension</h3>
+          <h3>{hosted ? "Manual transfer" : "Optional Chrome extension"}</h3>
           {process.env.NEXT_PUBLIC_ORBIT_HOSTED === "1" && (
             <p>
-              <a href="/api/extension" download>Download the Orbit extension</a>
-              {" "}for desktop Chrome and extract the ZIP. The extension helps
-              with basic contact fields and your resume. Review remaining answers,
+              <a href="/api/extension" download>
+                Download the Orbit extension
+              </a>{" "}
+              for desktop Chrome and extract the ZIP. The extension helps with
+              basic contact fields and your resume. Review remaining answers,
               signatures and consent on the employer site.
             </p>
           )}

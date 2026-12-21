@@ -64,6 +64,17 @@ Neither score predicts a hiring decision. Check graduation dates, work authoriza
 
 ## Apply and review
 
+### Hosted Orbit
+
+1. Use desktop Chrome or Edge. Sign in and open a verified Greenhouse or Lever job. Download the ZIP under **Set up one-click Apply**. Extract it to a folder you will keep.
+2. Open `chrome://extensions` or `edge://extensions`, enable Developer mode, choose **Load unpacked** and select the extracted folder. Remove any older Orbit extension for a previous address. Refresh Orbit and check for **Orbit extension connected**.
+3. Review **Saved answers**, **Suggested resume changes** and the PDF. Keep the automatic attachment or select the source or file you want. **Apply** rechecks the posting and opens the matching form in a new tab. The extension fills supported empty fields and attaches the chosen file. Return to Orbit to check the reported results.
+4. Review all fields, file uploads and employer requirements personally. Handle NDA, consent, verification and submission yourself. Sites may save information immediately. On mobile or unsupported forms, download the PDF and use **Open listing**.
+
+Install only the archive downloaded from your own signed-in Orbit site. The hosted extension is tied to that origin and can run on the Greenhouse and Lever form domains. The Apply action targets the specific posting in the newly opened tab. The automation stops on a different destination or an interactive challenge. No Apply action marks a role as submitted.
+
+### Local Orbit
+
 **Desktop autofill is optional and disabled by default.** On your own computer, run `npx playwright install chromium`, set `ORBIT_LOCAL_APPLY=1` in `.env` and restart Orbit. Leave it disabled on hosted servers. Greenhouse, Lever and selected employer sites are supported. Forms and redirect paths can change.
 
 ### Save repeat answers
@@ -84,7 +95,7 @@ The job panel shows autofill progress and a summary of the most recent attempt f
 
 **Rubrik** uses the employer's Greenhouse form. Orbit checks the board, posting number, careers path and job ID before enabling Apply. It can fill a past internship when your saved internship title and employer appear together in your profile. In **Saved answers → Rubrik only**, you can save previous Rubrik employment or contract history. The onsite availability answer applies only to Rubrik's January–May 2027 winter internship (posting 8166537). It is independent of the full-time start quarter. NDA signatures, privacy acknowledgments and consent always require manual review.
 
-## Optional Chrome extension
+## Optional manual Chrome transfer
 
 In Chrome, open `chrome://extensions`, enable Developer mode, choose Load unpacked and select this project's **extension** folder. Pin Orbit. Only use it when a site allows assistance.
 

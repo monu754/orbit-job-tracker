@@ -23,7 +23,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.exc import IntegrityError
 
 from .answers import Answers, application_profile, defaults
-from .apply import destination, launch, progress
+from .apply import application_data, destination, launch, progress
 from .assistant import answer, classify_sections
 from .comparison import compare, selected_profile
 from .db import (
@@ -258,7 +258,11 @@ def verify_job(id: int, u=Depends(current), db=Depends(database)):
 def apply_job(
     id: int, data: ApplyRequest, req: Request, u=Depends(current), db=Depends(database)
 ):
-    if req.client.host not in {"127.0.0.1", "::1", "testclient"} or req.headers.get(
+    hosted = os.getenv("ORBIT_HOSTED") == "1"
+    if hosted:
+        if not secure or req.headers.get("origin") not in origins:
+            raise HTTPException(403, "Open the secure Orbit workspace.")
+    elif req.client.host not in {"127.0.0.1", "::1", "testclient"} or req.headers.get(
         "origin"
     ) not in {"http://127.0.0.1:3000", "http://localhost:3000"}:
         raise HTTPException(
@@ -284,7 +288,7 @@ def apply_job(
         )
     available = recheck(j)
     db.commit()
-    if available != "Verified":
+    if available != "Verified" or destination(j.fields, j.match) != url:
         raise HTTPException(
             409,
             "Unable to reconfirm this posting. Autofill stopped. Refresh feeds or check the original listing.",
@@ -301,13 +305,13 @@ def apply_job(
     fields = application_profile(
         u.profile, prefs, j.fields.get("location", ""), j.fields.get("verification")
     )
-    result = launch(url, fields, resume, u.id, j.id)
+    result = application_data(url, fields, resume) if hosted else launch(url, fields, resume, u.id, j.id)
     db.add(
         Event(
             owner=u.id,
             job=j.id,
             kind="Application preparation",
-            text="Started autofill for "
+            text=("Prepared browser autofill for " if hosted else "Started autofill for ")
             + j.fields["company"]
             + (" · " + resume.name if resume else " · No attachment"),
         )

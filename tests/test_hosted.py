@@ -1,4 +1,5 @@
 import io
+import json
 import os
 import tempfile
 import unittest
@@ -52,4 +53,9 @@ class HostedTest(unittest.TestCase):
                     self.assertIn('["https://orbit.example.org"]', popup)
                     self.assertNotIn("localhost", popup)
                     self.assertNotIn("127.0.0.1", popup)
-                    self.assertEqual(len(z.namelist()), 5)
+                    config = json.loads(z.read("manifest.json"))
+                    self.assertEqual(config["content_scripts"][0]["matches"],["https://orbit.example.org/*"])
+                    self.assertEqual(set(config["host_permissions"]),{
+                        "https://job-boards.greenhouse.io/*","https://jobs.lever.co/*"
+                    })
+                    self.assertTrue({"autofill.js", "fields.js", "bridge.js"} <= set(z.namelist()))

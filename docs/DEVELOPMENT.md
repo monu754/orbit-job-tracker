@@ -121,6 +121,10 @@ Expect `All autofill checks passed.` and `Isolated browser workflow passed`. The
 
 ## Hosting considerations
 
+The Dockerfile builds a static Next.js export with `NEXT_PUBLIC_ORBIT_HOSTED=1` and runs one FastAPI process serving both the UI and API. Set the private PostgreSQL connection in `DATABASE_URL` and provide the exact HTTPS site origin through `RENDER_EXTERNAL_URL` or `ORBIT_PUBLIC_URL`. Provision the account and tables privately first. This mode requires TLS, disables signup and local process launches, and serves a site-specific browser extension to signed-in users at `/api/extension`. The health endpoint is `/healthz`.
+
+To test one-click Apply, build the hosted frontend, then run `node tests/hosted_apply.cjs out` from the repository root with port 18012 free and Playwright Chromium installed. The suite uses a temporary database, the real extension ZIP and a local mock form. It blocks external delivery and checks attachment bytes, saved answers, stale requests, verification challenges, consent and submission count.
+
 Pushing to GitHub shares source code. The working application needs a Next.js server, a persistent FastAPI process and a database. A static GitHub Pages site cannot run the backend.
 
-For an external deployment, provision PostgreSQL, use HTTPS, set `SECURE_COOKIE=1`, restrict `ORIGINS` and disable registration after provisioning. Keep `ORBIT_LOCAL_APPLY=0`. Set `API_ORIGIN` before building. Use one scheduler instance and include DejaVu fonts and any optional model files on the server. Review upload limits, access controls and backup protection before storing personal data. The Chrome helper is designed for local Orbit origins. No hosted infrastructure is included.
+For a separate Next.js server and API, use HTTPS, set `SECURE_COOKIE=1`, restrict `ORIGINS` and disable registration after provisioning. Keep `ORBIT_LOCAL_APPLY=0`. Set `API_ORIGIN` before building. Use one scheduler instance and include DejaVu fonts and any optional model files on the server. Review upload limits, access controls and backup protection before storing personal data.
