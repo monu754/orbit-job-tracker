@@ -627,8 +627,6 @@ function FillSummary({ report }: { report: FillReport }) {
     changed:
       "Could not verify this posting or attachment. Refresh and review before retrying.",
     login: "Sign in again to prepare this application.",
-    install:
-      "Connect the Orbit extension in desktop Chrome or Edge, refresh Orbit and click Apply again.",
     blocked:
       "The page changed, access was restricted or a security check appeared. Continue manually.",
     missing:
@@ -709,7 +707,7 @@ export function JobPanel({ job, edit }: { job: Partial<Job>; edit: boolean }) {
   useEffect(() => {
     if (!hosted || edit || !job.id) return;
     const check = () =>
-      connect(document.documentElement.dataset.orbitApply === "2");
+      connect(document.documentElement.dataset.orbitApply === "3");
     check();
     const observer = new MutationObserver(check);
     observer.observe(document.documentElement, {
@@ -802,13 +800,43 @@ export function JobPanel({ job, edit }: { job: Partial<Job>; edit: boolean }) {
   const version = auto ? tailored?.id : Number(choice) || undefined;
   const file = auto ? tailored : d.resumes.find((r) => r.id === version);
   const waiting = auto && !tailored;
-  const canApply = !!j.applyUrl && verified(j);
+  const canApply = verified(j) && !!(hosted ? j.url : j.applyUrl);
+  const ready = connected && !!d.profile.name && !waiting && !report?.pending;
+  const supportedListing =
+    hosted &&
+    canApply &&
+    ["https://job-boards.greenhouse.io", "https://jobs.lever.co"].includes(
+      new URL(j.url).origin,
+    );
   const applyRequest = {
     ...(auto
       ? { tailorKey: tailored?.revision, source }
       : { resume: file?.id ?? null }),
     destination: j.applyUrl,
   };
+  // A real link works on mobile, with an older extension, or if the
+  // extension was disabled since the last render. Only v3 intercepts it.
+  function applyLink(url: string, assist: boolean, label: string) {
+    return (
+      <a
+        className={label === "Apply" ? "primary" : "outline"}
+        target="_blank"
+        rel="noopener noreferrer"
+        href={url}
+        data-orbit-request={
+          assist && ready && j.applyUrl
+            ? JSON.stringify({ job: j.id, request: applyRequest })
+            : undefined
+        }
+        onClick={(event) => {
+          if (event.defaultPrevented) setReport({ pending: true });
+        }}
+      >
+        <ArrowUpRight />
+        {label}
+      </a>
+    );
+  }
   async function prepare() {
     const data = file
       ? await fetch("/api/resumes/" + file.id).then((r) => {
@@ -874,12 +902,16 @@ export function JobPanel({ job, edit }: { job: Partial<Job>; edit: boolean }) {
         </button>
         {j.url && (
           <a
-            className={j.applyUrl || !verified(j) ? "outline" : "primary"}
+            className={
+              hosted || j.applyUrl || !verified(j) ? "outline" : "primary"
+            }
             target="_blank"
             rel="noreferrer"
             href={j.url}
           >
-            {j.applyUrl || !verified(j) ? "Open listing" : "Apply manually"}{" "}
+            {hosted || j.applyUrl || !verified(j)
+              ? "Open listing"
+              : "Apply manually"}{" "}
             <ArrowUpRight />
           </a>
         )}
@@ -1015,71 +1047,85 @@ export function JobPanel({ job, edit }: { job: Partial<Job>; edit: boolean }) {
                 ))}
             </select>
           </label>
-          {canApply && (
-            <button
-              className="primary"
-              disabled={busy || waiting || !!report?.pending || !d.profile.name}
-              data-orbit-request={
-                hosted
-                  ? JSON.stringify({ job: j.id, request: applyRequest })
-                  : undefined
-              }
-              onClick={() =>
-                hosted
-                  ? setReport(
-                      connected
-                        ? { pending: true }
-                        : { pending: false, reason: "install" },
-                    )
-                  : run(async () => {
-                      try {
-                        const result = await api(
-                          "jobs/" + j.id + "/apply",
-                          applyRequest,
-                        );
-                        setReport(result);
-                      } finally {
-                        await reload();
-                      }
-                    }, "Autofill started. Review the browser before submitting.")
-              }
-            >
-              <ShieldCheck />
-              Apply
-            </button>
-          )}
+          {canApply &&
+            (hosted ? (
+              applyLink(j.url, supportedListing, "Apply")
+            ) : (
+              <button
+                className="primary"
+                disabled={
+                  busy || waiting || !!report?.pending || !d.profile.name
+                }
+                onClick={() =>
+                  run(async () => {
+                    try {
+                      const result = await api(
+                        "jobs/" + j.id + "/apply",
+                        applyRequest,
+                      );
+                      setReport(result);
+                    } finally {
+                      await reload();
+                    }
+                  }, "Autofill started. Review the browser before submitting.")
+                }
+              >
+                <ShieldCheck />
+                Apply
+              </button>
+            ))}
         </div>
         {canApply && j.applyUrl && (
           <>
+            {hosted && (!ready || !supportedListing) && !report?.pending && (
+              <small>
+                Apply opens the employer’s career page in a new tab without
+                sharing your answers or resume.
+              </small>
+            )}
             {hosted &&
               (connected ? (
                 <small>
-                  Orbit extension connected · Ready for browser autofill
+                  Orbit extension connected
+                  {ready && " · Ready for browser autofill"}
+                  {waiting &&
+                    !problem &&
+                    " · Wait for your PDF to finish for autofill."}
                 </small>
               ) : (
                 <div className="resumeNote">
-                  <strong>Set up one-click Apply</strong>
+                  <strong>Set up Orbit autofill</strong>
                   <p>
-                    Use desktop Chrome or Edge. Extract the ZIP, enable
-                    Developer mode in Extensions, then choose Load unpacked and
-                    select the extracted folder. Refresh Orbit once.
+                    Use desktop Chrome or Edge. Disable older Orbit extensions.
+                    Extract the ZIP, enable Developer mode in Extensions, then
+                    choose Load unpacked and select the extracted folder.
+                    Refresh Orbit once.
                   </p>
                   <a className="link" href="/api/extension" download>
-                    Download Orbit extension
+                    Download Orbit extension v3
                   </a>
-                  <p>
-                    On mobile, download the PDF and use Open listing to complete
-                    the form yourself.
-                  </p>
+                  <p>On mobile, download your PDF and attach it manually.</p>
                 </div>
               ))}
-            <small>
-              {d.profile.name
-                ? "Apply opens " +
-                  new URL(j.applyUrl).hostname +
-                  " and fills matching fields with your contact information, education, work history, saved answers and chosen resume. Use only where permitted. Sites may save entries immediately. You submit manually."
-                : "Save a candidate profile to enable autofill."}
-            </small>
+            {hosted &&
+              ready &&
+              (!supportedListing || report?.reason) &&
+              applyLink(
+                j.applyUrl,
+                true,
+                "Autofill on " + j.verification?.source,
+              )}
+            {(!hosted || ready || !d.profile.name) && (
+              <small>
+                {d.profile.name
+                  ? (hosted && !supportedListing
+                      ? "Autofill opens "
+                      : "Apply opens ") +
+                    new URL(j.applyUrl).hostname +
+                    " and fills matching fields with your contact information, education, work history, saved answers and chosen resume. Use only where permitted. Sites may save entries immediately. You submit manually."
+                  : "Save a candidate profile to enable autofill."}
+              </small>
+            )}
             <details>
               <summary>Saved answers</summary>
               <p>
@@ -1143,8 +1189,8 @@ export function JobPanel({ job, edit }: { job: Partial<Job>; edit: boolean }) {
       </section>
       {!j.applyUrl && j.url && verified(j) && (
         <small>
-          {process.env.NEXT_PUBLIC_ORBIT_HOSTED === "1"
-            ? "Apply in your own browser. For help with supported fields, use the Chrome extension under Prepare."
+          {hosted
+            ? "Apply opens the original posting in a new tab. Complete this form manually."
             : "Automatic filling is unavailable for this listing. Open the employer page to apply yourself."}
         </small>
       )}

@@ -50,7 +50,7 @@ def attach(app, current, origin, directory):
                 if name == "manifest.json":
                     manifest = json.loads(content)
                     manifest.update(
-                        version="2.0.0",
+                        version="3.0.0",
                         content_scripts=[{"matches": [origin + "/*"], "js": ["bridge.js"]}],
                         host_permissions=["https://job-boards.greenhouse.io/*", "https://jobs.lever.co/*"],
                     )

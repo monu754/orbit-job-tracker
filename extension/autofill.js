@@ -144,7 +144,7 @@
       safe = () => form?.isConnected && allowed(data.url);
     if (!safe()) return { reason: "blocked" };
     const p = { ...data.profile },
-      target = new URL(data.url),
+      target = new URL(data.destination),
       resume = data.resume;
     if (
       target.hostname !== "job-boards.greenhouse.io" ||

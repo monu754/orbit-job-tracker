@@ -94,7 +94,8 @@ select.roleFilter {
   flex: 1;
   min-width: min(100%, 180px);
 }
-.applyBox button {
+.applyBox button,
+.applyBox a.primary {
   min-height: 42px;
   padding-inline: 22px;
 }

@@ -17,7 +17,7 @@ const server = spawn(
 );
 const origin = "http://127.0.0.1:18012";
 const url =
-  "https://job-boards.greenhouse.io/embed/job_app?for=rubrik&token=8166537";
+  "https://job-boards.greenhouse.io/rubrik/jobs/8166537";
 const labels = [
   ["First name", "Test"],
   ["Last name", "Person"],
@@ -167,7 +167,8 @@ const html =
     const panel = p.locator("dialog");
     await panel.getByText(/Technical resume ready/).waitFor();
     await panel.getByText(/Orbit extension connected/).waitFor();
-    const apply = panel.getByRole("button", { name: "Apply", exact: true });
+    const apply = panel.getByRole("link", { name: "Apply", exact: true });
+    assert.equal(await apply.getAttribute("href"), url);
     const opened = browser.waitForEvent("page", { timeout: 15000 });
     await apply.click();
     const target = await opened;
@@ -209,7 +210,7 @@ const html =
     const request = JSON.parse(
       await apply.getAttribute("data-orbit-request"),
     ).request;
-    for (const change of [{ destination: url + "0" }, { tailorKey: "stale" }]) {
+    for (const change of [{ destination: request.destination + "0" }, { tailorKey: "stale" }]) {
       const rejected = await browser.request.post(
         origin + "/api/jobs/1/apply",
         {
@@ -235,6 +236,23 @@ const html =
     await panel.getByText(/security check appeared/).waitFor();
     assert.equal(await challenged.locator("#f0").inputValue(), "");
     assert.equal(await challenged.evaluate(() => window.submits), 0);
+    await challenged.close();
+    // Even a failed server recheck must not prevent opening the career page.
+    // Hold the response until the browser has opened the correct posting.
+    const release = Promise.withResolvers();
+    await browser.route(origin + "/api/jobs/*/apply", async (route) => {
+      await release.promise;
+      await route.fulfill({status:409,json:{detail:"Posting changed"}});
+    });
+    const manual = browser.waitForEvent("page", {timeout:10000});
+    await apply.click();
+    const listing = await manual;
+    await listing.waitForURL(url);
+    release.resolve();
+    await panel.getByText(/Could not verify this posting/).waitFor();
+    assert.equal(await listing.locator("#f0").inputValue(), "");
+    assert.equal(await listing.evaluate(() => window.submits), 0);
+    await listing.close();
     assert.equal(forms, 1);
     assert.equal(attempts, 0);
     console.log(

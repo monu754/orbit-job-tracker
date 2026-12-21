@@ -1,23 +1,46 @@
-// Installed only on the Orbit HTTPS origin that produced this extension.
-document.documentElement.dataset.orbitApply = "2";
+// Only runs on the Orbit origin that packaged this extension.
+document.documentElement.dataset.orbitApply = "3";
 let active = false;
 document.addEventListener(
   "click",
   async (event) => {
-    const button = event.target.closest("button[data-orbit-request]");
+    const link = event.target.closest("a[data-orbit-request]");
     if (
-      !button ||
+      !link ||
       !event.isTrusted ||
-      button.disabled ||
+      event.defaultPrevented ||
       active ||
-      window !== top
+      event.button !== 0 ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey ||
+      event.altKey ||
+      window !== top ||
+      !chrome.runtime?.id
     )
       return;
-    const { job, request } = JSON.parse(button.dataset.orbitRequest);
+    const { job, request } = JSON.parse(link.dataset.orbitRequest);
     if (!Number.isSafeInteger(job) || job <= 0) return;
+    const listing = link.href;
+    let opening;
+    try {
+      // Take over navigation only if the worker can receive the request.
+      opening = chrome.runtime.sendMessage({
+        type: "open",
+        listing,
+        destination: request.destination,
+      });
+    } catch {
+      return;
+    }
+    event.preventDefault();
     active = true;
+    let opened = false;
     let result = { reason: "interrupted" };
     try {
+      const tabId = await opening;
+      if (!Number.isInteger(tabId)) return;
+      opened = true;
       const res = await fetch("/api/jobs/" + job + "/apply", {
         method: "POST",
         credentials: "same-origin",
@@ -32,13 +55,13 @@ document.addEventListener(
       }
       const payload = await res.json();
       if (payload.url !== request.destination) return;
-      // Keep answers and document bytes in isolated extension contexts.
       result =
-        (await chrome.runtime.sendMessage({ type: "apply", payload })) ||
+        (await chrome.runtime.sendMessage({ type: "fill", tabId, payload })) ||
         result;
     } catch {
-      // The user may have closed the form or reloaded the extension.
+      // Leave an already opened listing available for manual completion.
     } finally {
+      if (!opened) window.open(listing, "_blank", "noopener,noreferrer");
       active = false;
       window.dispatchEvent(
         new CustomEvent("orbit:result", {

@@ -76,10 +76,13 @@ Neither score predicts a hiring decision. Check graduation dates, work authoriza
 
 ### Hosted Orbit
 
-1. Use desktop Chrome or Edge. Sign in and open a verified Greenhouse or Lever job. Download the ZIP under **Set up one-click Apply**. Extract it to a folder you will keep.
-2. Open `chrome://extensions` or `edge://extensions`, enable Developer mode, choose **Load unpacked** and select the extracted folder. Remove any older Orbit extension for a previous address. Refresh Orbit and check for **Orbit extension connected**.
-3. Review **Saved answers**, **Suggested resume changes** and the PDF. Keep the automatic attachment or select the source or file you want. **Apply** rechecks the posting and opens the matching form in a new tab. The extension fills supported empty fields and attaches the chosen file. Return to Orbit to check the reported results.
-4. Review all fields, file uploads and employer requirements personally. Handle NDA, consent, verification and submission yourself. Sites may save information immediately. On mobile or unsupported forms, download the PDF and use **Open listing**.
+**Apply** opens the original verified job in a new tab, including on mobile and without the extension. **Open listing** is always a plain link. If you want automatic filling, follow these steps.
+
+1. On desktop Chrome or Edge, sign in and open a verified Greenhouse or Lever job. Choose **Download Orbit extension v3**. Extract the ZIP to a folder you will keep.
+2. Open `chrome://extensions` or `edge://extensions`, disable older Orbit versions, enable Developer mode, choose **Load unpacked** and select the folder containing `manifest.json`. Refresh Orbit and check for **Orbit extension connected**.
+3. Save your profile and review **Saved answers**, **Suggested resume changes** and the selected PDF. Wait for **Ready for browser autofill**. Clicking before the PDF is ready opens the listing for manual completion.
+4. Use **Apply** on direct Greenhouse and Lever listings. If the form is behind the employer’s Apply link, open it in the same tab within one minute. Orbit rechecks the job before sending any answers to the form. On a company’s own career site, **Apply** opens the listing for review. Use **Autofill on Greenhouse** or **Autofill on Lever** in Orbit to open the verified provider form separately when offered.
+5. Return to Orbit for the fill report. Review every answer and attachment in the employer tab. Handle NDA, consent, verification and submission yourself. Sites may save information immediately. On mobile or unsupported forms, download and attach the PDF manually.
 
 Install only the archive downloaded from your own signed-in Orbit site. The hosted extension is tied to that origin and can run on the Greenhouse and Lever form domains. The Apply action targets the specific posting in the newly opened tab. The automation stops on a different destination or an interactive challenge. No Apply action marks a role as submitted.
 

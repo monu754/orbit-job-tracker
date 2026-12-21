@@ -33,13 +33,15 @@ async function init() {
     return r.result;
   }
   const sources = ["http://localhost:3000", "http://127.0.0.1:3000"];
+  const hosted = chrome.runtime.getManifest().version.startsWith("3.");
+  const help = "Open a verified job in Orbit. Wait for your resume, then choose Apply or the Autofill link. Review the new tab and submit manually.";
   if (sources.includes(url.origin)) {
     const data = JSON.parse(
       await run(
         () => document.querySelector("#orbit-transfer")?.textContent || "null",
       ),
     );
-    if (!data) return tell("Open a job and select Prepare autofill first.");
+    if (!data) return tell(hosted ? help : "Open a job and select Prepare autofill first.");
     tell(
       "Prepare " +
         data.profile.name +
@@ -61,7 +63,7 @@ async function init() {
   const { data } = await chrome.storage.session.get("data");
   if (!data || Date.now() > data.expires) {
     await chrome.storage.session.clear();
-    return tell("Prepare a job in Orbit first.");
+    return tell(hosted ? help : "Prepare a job in Orbit first.");
   }
   if (url.protocol !== "https:" || url.origin !== new URL(data.url).origin)
     return tell(

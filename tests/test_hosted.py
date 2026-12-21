@@ -59,6 +59,7 @@ class HostedTest(unittest.TestCase):
                     self.assertNotIn("localhost", popup)
                     self.assertNotIn("127.0.0.1", popup)
                     config = json.loads(z.read("manifest.json"))
+                    self.assertEqual(config["version"], "3.0.0")
                     self.assertEqual(config["content_scripts"][0]["matches"],["https://orbit.example.org/*"])
                     self.assertEqual(set(config["host_permissions"]),{
                         "https://job-boards.greenhouse.io/*","https://jobs.lever.co/*"

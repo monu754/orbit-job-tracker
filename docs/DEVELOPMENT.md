@@ -136,7 +136,7 @@ Run one worker. Restarts discard pending tickets and in-memory rate limits. Code
 
 The Python tests use a simulated mail transport. The hosted Chromium test also exercises verified signup, mismatched passwords, recovery and login using a synthetic inbox. For a delivery check, request a code for an account you control and check the inbox. Provider acceptance alone does not confirm delivery.
 
-To test one-click Apply, build the hosted frontend, then run `node tests/hosted_apply.cjs out` from the repository root with port 18012 free and Playwright Chromium installed. The suite uses a temporary database, the real extension ZIP and a local mock form. It blocks external delivery and checks attachment bytes, saved answers, stale requests, verification challenges, consent and submission count.
+To test hosted Apply, build the hosted frontend and run `node tests/hosted_listing.cjs out` followed by `node tests/hosted_apply.cjs out` from the repository root with port 18012 free and Playwright Chromium installed. The first suite covers normal links, phone layout, missing profile, failed PDF preparation and stale listings. An optional second argument after `out` selects a deployed frontend for that suite. The API and employer pages remain simulated. The second suite uses a temporary database, the packaged extension and a local mock form. It checks navigation before revalidation, attachment bytes, saved answers, stale requests, verification challenges, consent and submission count.
 
 Pushing to GitHub shares source code. The working application needs a Next.js server, a persistent FastAPI process and a database. A static GitHub Pages site cannot run the backend.
 
