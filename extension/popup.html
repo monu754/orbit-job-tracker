@@ -1,31 +1,131 @@
-<!doctype html><meta charset="utf-8" /><style>
-  body {
-    font: 14px/1.55 system-ui;
-    width: 310px;
-    padding: 14px;
-    color: #163d35;
-    overflow-wrap: anywhere;
-  }
-  button {
-    padding: 10px;
-    border: none;
-    border-radius: 9px;
-    background: #08735c;
-    color: white;
-    cursor: pointer;
-    margin-top: 12px;
-    width: 100%;
-  }
-  p {
-    white-space: pre-line;
-  }
-  h2 {
-    margin: 0;
-  }
-</style>
-<h2>Orbit</h2>
-<p id="status">Checking page…</p>
-<button hidden id="action"></button
-><button id="clear">Clear prepared data</button>
-<script src="form.js"></script>
-<script src="popup.js"></script>
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <title>Fill with Orbit</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      padding: 19px;
+      width: 350px;
+      font:
+        14px/1.48 "Segoe UI",
+        system-ui,
+        sans-serif;
+      color: #183337;
+      background: #fbfcfc;
+      overflow-wrap: anywhere;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+    }
+    i {
+      width: 26px;
+      height: 26px;
+      border: 3px solid #08735c;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      transform: rotate(-35deg);
+    }
+    i:before {
+      content: "";
+      width: 29px;
+      height: 9px;
+      border: 2px solid #08735c;
+      border-radius: 100%;
+    }
+    header span {
+      margin-left: auto;
+      font-size: 11px;
+      letter-spacing: 0.4px;
+      color: #0b6b55;
+      background: #e4f5ee;
+      padding: 4px 8px;
+      border-radius: 6px;
+    }
+    section {
+      padding: 11px 13px;
+      background: #eef4f3;
+      border-radius: 10px;
+      margin: 16px 0;
+    }
+    small,
+    footer {
+      display: block;
+      color: #50676b;
+      font-size: 12px;
+    }
+    strong {
+      font-size: 15px;
+    }
+    label {
+      font-weight: 600;
+    }
+    select,
+    button {
+      font: inherit;
+      width: 100%;
+      border-radius: 8px;
+    }
+    select {
+      padding: 9px 5px;
+      border: 1px solid #bdceca;
+      margin: 5px 0;
+      background: white;
+      color: inherit;
+    }
+    button {
+      padding: 11px;
+      background: #08735c;
+      color: white;
+      font-weight: 650;
+      cursor: pointer;
+      border: none;
+    }
+    button:hover {
+      background: #075847;
+    }
+    button:disabled {
+      opacity: 0.58;
+      cursor: default;
+    }
+    p {
+      white-space: pre-line;
+      margin: 12px 0;
+    }
+    footer {
+      margin: 11px 0;
+    }
+    a {
+      color: #086d58;
+      font-weight: 600;
+    }
+  </style>
+  <header><i aria-hidden="true"></i>Orbit<span>MANUAL FILL</span></header>
+  <section>
+    <small>Current site</small><strong id="site">Checking tab…</strong>
+  </section>
+  <div hidden id="settings">
+    <label for="resume">Resume attachment</label>
+    <select id="resume">
+      <option value="">No attachment</option>
+    </select>
+    <small>Only select a file you want to share with this site.</small>
+  </div>
+  <p id="status" role="status">Connecting to Orbit…</p>
+  <button id="action" disabled>Start filling</button>
+  <footer>
+    Fills supported empty fields from your profile and saved answers. Sites can
+    save edits immediately. Review everything and submit yourself.
+  </footer>
+  <a id="orbit" target="_blank" rel="noopener noreferrer">Open Orbit ↗</a>
+  <script src="popup.js"></script>
+</html>

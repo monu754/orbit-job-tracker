@@ -293,6 +293,23 @@ def state(u=Depends(current), db=Depends(database)):
     )
 
 
+@app.get("/api/extension/profile")
+def extension_profile(u=Depends(current), db=Depends(database)):
+    # No browsing history, session tokens, full resume text or job records.
+    saved = defaults(db, u)
+    profile = application_profile(u.profile or {}, saved, "")
+    return dict(
+        account=u.email,
+        profile=profile,
+        rubrik={k: saved[k] for k in ("rubrikHistory", "rubrikOnsite2027") if saved.get(k)},
+        resumes=[
+            dict(id=r.id, name=r.name)
+            for r in db.query(Resume.id, Resume.name)
+            .filter_by(owner=u.id).order_by(Resume.id.desc())
+        ],
+    )
+
+
 @app.post("/api/autofill")
 def save_defaults(data: Answers, u=Depends(current), db=Depends(database)):
     if data.resume:

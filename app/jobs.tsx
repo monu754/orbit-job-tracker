@@ -702,38 +702,7 @@ export function JobPanel({ job, edit }: { job: Partial<Job>; edit: boolean }) {
     [draft, setDraft] = useState<TailoredInfo>(),
     [problem, setProblem] = useState(""),
     [attempt, retry] = useState(0),
-    [connected, connect] = useState(false),
     [report, setReport] = useState<FillReport | null>(null);
-  useEffect(() => {
-    if (!hosted || edit || !job.id) return;
-    const check = () =>
-      connect(document.documentElement.dataset.orbitApply === "3");
-    check();
-    const observer = new MutationObserver(check);
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ["data-orbit-apply"],
-    });
-    const receive = (event: Event) => {
-      const { job: id, result } = JSON.parse((event as CustomEvent).detail);
-      if (id !== job.id) return;
-      setReport({ ...result, pending: false });
-      void reload().catch((e) => toast(e.message));
-    };
-    window.addEventListener("orbit:result", receive);
-    return () => {
-      observer.disconnect();
-      window.removeEventListener("orbit:result", receive);
-    };
-  }, [edit, job.id]);
-  useEffect(() => {
-    if (!hosted || !report?.pending) return;
-    const timer = setTimeout(
-      () => setReport({ pending: false, reason: "unknown" }),
-      110000,
-    );
-    return () => clearTimeout(timer);
-  }, [report?.pending]);
   useEffect(() => {
     if (edit || !job.id || !job.tailorKey) return;
     let stopped = false;
@@ -801,68 +770,12 @@ export function JobPanel({ job, edit }: { job: Partial<Job>; edit: boolean }) {
   const file = auto ? tailored : d.resumes.find((r) => r.id === version);
   const waiting = auto && !tailored;
   const canApply = verified(j) && !!(hosted ? j.url : j.applyUrl);
-  const ready = connected && !!d.profile.name && !waiting && !report?.pending;
-  const supportedListing =
-    hosted &&
-    canApply &&
-    ["https://job-boards.greenhouse.io", "https://jobs.lever.co"].includes(
-      new URL(j.url).origin,
-    );
   const applyRequest = {
     ...(auto
       ? { tailorKey: tailored?.revision, source }
       : { resume: file?.id ?? null }),
     destination: j.applyUrl,
   };
-  // A real link works on mobile, with an older extension, or if the
-  // extension was disabled since the last render. Only v3 intercepts it.
-  function applyLink(url: string, assist: boolean, label: string) {
-    return (
-      <a
-        className={label === "Apply" ? "primary" : "outline"}
-        target="_blank"
-        rel="noopener noreferrer"
-        href={url}
-        data-orbit-request={
-          assist && ready && j.applyUrl
-            ? JSON.stringify({ job: j.id, request: applyRequest })
-            : undefined
-        }
-        onClick={(event) => {
-          if (event.defaultPrevented) setReport({ pending: true });
-        }}
-      >
-        <ArrowUpRight />
-        {label}
-      </a>
-    );
-  }
-  async function prepare() {
-    const data = file
-      ? await fetch("/api/resumes/" + file.id).then((r) => {
-          if (!r.ok) throw Error("Resume unavailable");
-          return r.blob();
-        })
-      : null;
-    const encoded = data
-      ? await new Promise<string>((resolve) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(String(reader.result));
-          reader.readAsDataURL(data);
-        })
-      : "";
-    const node = document.getElementById("orbit-transfer")!;
-    node.textContent = JSON.stringify({
-      profile: d.profile,
-      file: encoded,
-      name: file?.name,
-      url: j.url,
-    });
-    setTimeout(() => {
-      node.textContent = "";
-    }, 120000);
-    toast("Ready for the Orbit extension. Click it here within 2 minutes.");
-  }
   return (
     <div className="stack">
       <div className="row">
@@ -1049,7 +962,15 @@ export function JobPanel({ job, edit }: { job: Partial<Job>; edit: boolean }) {
           </label>
           {canApply &&
             (hosted ? (
-              applyLink(j.url, supportedListing, "Apply")
+              <a
+                className="primary"
+                href={j.url}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <ArrowUpRight />
+                Apply
+              </a>
             ) : (
               <button
                 className="primary"
@@ -1075,56 +996,26 @@ export function JobPanel({ job, edit }: { job: Partial<Job>; edit: boolean }) {
               </button>
             ))}
         </div>
-        {canApply && j.applyUrl && (
+        {canApply && (
           <>
-            {hosted && (!ready || !supportedListing) && !report?.pending && (
-              <small>
-                Apply opens the employer’s career page in a new tab without
-                sharing your answers or resume.
-              </small>
-            )}
-            {hosted &&
-              (connected ? (
+            {hosted ? (
+              <div className="resumeNote">
+                <strong>Fill from Orbit when you’re ready</strong>
+                <p>
+                  Apply opens the career page. Once the form is visible, open
+                  the Orbit extension, choose a resume if needed and click Start
+                  filling. Review the result before submitting.
+                </p>
+                <a className="link" href="/api/extension" download>
+                  Download Orbit for Chrome · v4
+                </a>
                 <small>
-                  Orbit extension connected
-                  {ready && " · Ready for browser autofill"}
-                  {waiting &&
-                    !problem &&
-                    " · Wait for your PDF to finish for autofill."}
+                  On desktop, disable older versions, extract the ZIP and use
+                  Load unpacked in Chrome Extensions.
                 </small>
-              ) : (
-                <div className="resumeNote">
-                  <strong>Set up Orbit autofill</strong>
-                  <p>
-                    Use desktop Chrome or Edge. Disable older Orbit extensions.
-                    Extract the ZIP, enable Developer mode in Extensions, then
-                    choose Load unpacked and select the extracted folder.
-                    Refresh Orbit once.
-                  </p>
-                  <a className="link" href="/api/extension" download>
-                    Download Orbit extension v3
-                  </a>
-                  <p>On mobile, download your PDF and attach it manually.</p>
-                </div>
-              ))}
-            {hosted &&
-              ready &&
-              (!supportedListing || report?.reason) &&
-              applyLink(
-                j.applyUrl,
-                true,
-                "Autofill on " + j.verification?.source,
-              )}
-            {(!hosted || ready || !d.profile.name) && (
-              <small>
-                {d.profile.name
-                  ? (hosted && !supportedListing
-                      ? "Autofill opens "
-                      : "Apply opens ") +
-                    new URL(j.applyUrl).hostname +
-                    " and fills matching fields with your contact information, education, work history, saved answers and chosen resume. Use only where permitted. Sites may save entries immediately. You submit manually."
-                  : "Save a candidate profile to enable autofill."}
-              </small>
+              </div>
+            ) : (
+              <small>Desktop Apply opens the employer form for review.</small>
             )}
             <details>
               <summary>Saved answers</summary>
@@ -1187,13 +1078,6 @@ export function JobPanel({ job, edit }: { job: Partial<Job>; edit: boolean }) {
           </>
         )}
       </section>
-      {!j.applyUrl && j.url && verified(j) && (
-        <small>
-          {hosted
-            ? "Apply opens the original posting in a new tab. Complete this form manually."
-            : "Automatic filling is unavailable for this listing. Open the employer page to apply yourself."}
-        </small>
-      )}
       <div className="tabs">
         {["Match", "Prepare", "Drafts", "History"].map((t) => (
           <button
@@ -1283,33 +1167,18 @@ export function JobPanel({ job, edit }: { job: Partial<Job>; edit: boolean }) {
               </button>
             </div>
           )}
-          <h3>{hosted ? "Manual transfer" : "Optional Chrome extension"}</h3>
-          {process.env.NEXT_PUBLIC_ORBIT_HOSTED === "1" && (
-            <p>
-              <a href="/api/extension" download>
-                Download the Orbit extension
-              </a>{" "}
-              for desktop Chrome and extract the ZIP. The extension helps with
-              basic contact fields and your resume. Review remaining answers,
-              signatures and consent on the employer site.
-            </p>
+          <h3>Orbit for Chrome</h3>
+          {hosted && (
+            <a href="/api/extension" download>
+              Download the Orbit extension
+            </a>
           )}
           <p>
-            Load the extension folder in Chrome’s developer mode. Confirm this
-            listing allows assistance and check the destination. Preparing
-            shares your profile and selected file with the extension when you
-            click it here. Click it again on the application form to review and
-            fill. Submit manually.
+            Sign in to Orbit in the same Chrome profile. On any supported HTTPS
+            form, open the extension, check the site and click Start filling. No
+            preparation step is required. Select the PDF by name in the popup to
+            include it.
           </p>
-          <button
-            className="primary"
-            disabled={waiting || !j.url || !verified(j) || !d.profile.name}
-            onClick={() => run(prepare)}
-          >
-            <ShieldCheck />
-            Prepare autofill
-          </button>
-          <div hidden id="orbit-transfer" />
         </>
       ) : tab === "Drafts" ? (
         <Assistant job={j} />

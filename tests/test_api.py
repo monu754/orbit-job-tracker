@@ -62,6 +62,7 @@ class TestWorkspace(unittest.TestCase):
             TestClient(app, base_url=origin, headers=headers) as c,
         ):
             self.assertFalse(c.get("/api/auth/options").json()["allowSignup"])
+            self.assertEqual(c.get("/api/extension/profile").status_code, 401)
             self.assertEqual(c.post(signup, json=first).status_code, 403)
             os.environ["ALLOW_SIGNUP"] = "1"
             self.assertEqual(c.get("/api/auth/options").json(), {"allowSignup": True, "emailCodes": True})
@@ -78,6 +79,11 @@ class TestWorkspace(unittest.TestCase):
                 self.assertIn(flag, response.headers["set-cookie"].lower())
             c.post("/api/profile", json=profile).raise_for_status()
             c.post("/api/autofill", json={"cgpa": "8.5"}).raise_for_status()
+            popup = c.get("/api/extension/profile").json()
+            self.assertEqual(popup["account"], first["email"])
+            self.assertEqual(popup["profile"]["cgpa"], "8.5")
+            self.assertNotIn("experience", popup["profile"])
+            self.assertNotIn("jobs", popup)
             jid = c.post("/api/jobs/0", json=job).json()
             c.post("/api/logout", json={}).raise_for_status()
             duplicate = dict(first, email=first["email"].upper())
@@ -89,6 +95,10 @@ class TestWorkspace(unittest.TestCase):
                 self.assertEqual(fresh[key], [])
             self.assertEqual(fresh["profile"], {})
             self.assertEqual(fresh["defaults"]["cgpa"], "")
+            popup = c.get("/api/extension/profile").json()
+            self.assertEqual(popup["account"], second["email"])
+            self.assertNotIn("cgpa", popup["profile"])
+            self.assertEqual(popup["resumes"], [])
             self.assertEqual(c.get(f"/api/jobs/{jid}/resumes").status_code, 404)
             with zipfile.ZipFile(io.BytesIO(c.get("/api/backup").content)) as backup:
                 self.assertEqual(backup.namelist(), ["workspace.json"])

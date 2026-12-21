@@ -76,15 +76,15 @@ Neither score predicts a hiring decision. Check graduation dates, work authoriza
 
 ### Hosted Orbit
 
-**Apply** opens the original verified job in a new tab, including on mobile and without the extension. **Open listing** is always a plain link. If you want automatic filling, follow these steps.
+**Apply** and **Open listing** open the employer page in a new tab. Neither button starts autofill. The Chrome extension also works on forms you open outside Orbit.
 
-1. On desktop Chrome or Edge, sign in and open a verified Greenhouse or Lever job. Choose **Download Orbit extension v3**. Extract the ZIP to a folder you will keep.
-2. Open `chrome://extensions` or `edge://extensions`, disable older Orbit versions, enable Developer mode, choose **Load unpacked** and select the folder containing `manifest.json`. Refresh Orbit and check for **Orbit extension connected**.
-3. Save your profile and review **Saved answers**, **Suggested resume changes** and the selected PDF. Wait for **Ready for browser autofill**. Clicking before the PDF is ready opens the listing for manual completion.
-4. Use **Apply** on direct Greenhouse and Lever listings. If the form is behind the employer’s Apply link, open it in the same tab within one minute. Orbit rechecks the job before sending any answers to the form. On a company’s own career site, **Apply** opens the listing for review. Use **Autofill on Greenhouse** or **Autofill on Lever** in Orbit to open the verified provider form separately when offered.
-5. Return to Orbit for the fill report. Review every answer and attachment in the employer tab. Handle NDA, consent, verification and submission yourself. Sites may save information immediately. On mobile or unsupported forms, download and attach the PDF manually.
+1. Sign in to Orbit in your regular desktop Chrome profile. Under a verified job, click **Download Orbit for Chrome · v4**. Extract the ZIP to a folder you will keep.
+2. Visit `chrome://extensions`, disable older versions of Orbit, enable Developer mode, choose **Load unpacked** and select the folder containing `manifest.json`. Pin **Orbit · Review & Fill** from Chrome’s Extensions menu.
+3. Save your contact details and application answers in **My resumes**. For a job-specific PDF, open the job in Orbit and wait for the tailored version to appear.
+4. Open a form on an HTTPS site you trust. Click the Orbit toolbar icon. Check the site and account. Select a resume by name only if you want to share it. **No attachment** is the default.
+5. Choose **Start filling**. Orbit fills recognized empty fields once on the active page. Review the results and complete remaining questions manually. On a new page or later form step, open Orbit and choose **Start filling** again.
 
-Install only the archive downloaded from your own signed-in Orbit site. The hosted extension is tied to that origin and can run on the Greenhouse and Lever form domains. The Apply action targets the specific posting in the newly opened tab. The automation stops on a different destination or an interactive challenge. No Apply action marks a role as submitted.
+The extension never submits. Websites may save fields or files immediately. Only use it where permitted. Existing values, consent, signatures and NDA acknowledgments stay manual. Password and verification screens, embedded forms, browser settings and unusual controls may be unsupported. Open an embedded form directly if the site provides a link. If Chrome blocks access to your session, keep a signed-in Orbit tab open in the same browser profile and retry.
 
 ### Local Orbit
 
@@ -108,15 +108,9 @@ The job panel shows autofill progress and a summary of the most recent attempt f
 
 **Rubrik** uses the employer's Greenhouse form. Orbit checks the board, posting number, careers path and job ID before enabling Apply. It can fill a past internship when your saved internship title and employer appear together in your profile. In **Saved answers → Rubrik only**, you can save previous Rubrik employment or contract history. The onsite availability answer applies only to Rubrik's January–May 2027 winter internship (posting 8166537). It is independent of the full-time start quarter. NDA signatures, privacy acknowledgments and consent always require manual review.
 
-## Optional manual Chrome transfer
+## Local Chrome extension
 
-In Chrome, open `chrome://extensions`, enable Developer mode, choose Load unpacked and select this project's **extension** folder. Pin Orbit. Only use it when a site allows assistance.
-
-1. Open a job in Orbit. Go to Prepare, choose the reviewed resume and click Prepare autofill. Click the extension on the Orbit page within two minutes and confirm.
-2. Open the listing, navigate to its form, and click the extension there. Verify the domain and fields. Confirm only if you want to share the profile information and chosen file with this site. Sites can save changes immediately.
-3. Verify everything and personally click the site's Submit button. Update the tracker manually.
-
-The helper is limited to this local app and the listing's exact HTTPS origin. It uses activeTab, session storage and labeled, visible, empty inputs in the main document. It does not click buttons, fill custom controls, access cross-origin frames, or automate security checks. For redirected or embedded forms, fill manually. File input support depends on the page. Data expires after five minutes or can be cleared in the popup.
+For a locally running Orbit, load the repository’s **extension** folder in Chrome. The hosted ZIP instead uses the exact Orbit site that produced it. Both variants use the same **Start filling** workflow. Only the configured Orbit site has a persistent host permission. Form access uses Chrome’s active tab grant. The extension has no background worker, automatic content scripts or saved profile cache.
 
 ## Backup and restore
 

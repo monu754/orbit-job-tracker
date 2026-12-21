@@ -54,14 +54,10 @@ class HostedTest(unittest.TestCase):
                 self.assertEqual(client.get("/.env").status_code, 404)
                 app.dependency_overrides[require_account] = lambda: True
                 with zipfile.ZipFile(io.BytesIO(client.get("/api/extension").content)) as z:
-                    popup = z.read("popup.js").decode()
-                    self.assertIn('["https://orbit.example.org"]', popup)
-                    self.assertNotIn("localhost", popup)
-                    self.assertNotIn("127.0.0.1", popup)
                     config = json.loads(z.read("manifest.json"))
-                    self.assertEqual(config["version"], "3.0.0")
-                    self.assertEqual(config["content_scripts"][0]["matches"],["https://orbit.example.org/*"])
-                    self.assertEqual(set(config["host_permissions"]),{
-                        "https://job-boards.greenhouse.io/*","https://jobs.lever.co/*"
-                    })
-                    self.assertTrue({"autofill.js", "fields.js", "bridge.js"} <= set(z.namelist()))
+                    self.assertEqual(config["version"], "4.0.0")
+                    self.assertNotIn("content_scripts",config)
+                    self.assertNotIn("background",config)
+                    self.assertEqual(set(config["permissions"]),{"activeTab","scripting"})
+                    self.assertEqual(config["host_permissions"],["https://orbit.example.org/*"])
+                    self.assertEqual(set(z.namelist()),{"manifest.json","popup.html","popup.js","fields.js","autofill.js"})

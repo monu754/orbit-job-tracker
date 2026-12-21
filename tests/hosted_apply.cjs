@@ -5,7 +5,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const assert = require("node:assert/strict");
 const { spawn } = require("node:child_process");
-fs.mkdirSync(".local", {recursive:true});
+fs.mkdirSync(".local", { recursive: true });
 const temp = fs.mkdtempSync(path.resolve(".local", "orbit-apply-"));
 const dir = path.join(temp, "extension");
 const server = spawn(
@@ -16,8 +16,7 @@ const server = spawn(
   { stdio: "inherit" },
 );
 const origin = "http://127.0.0.1:18012";
-const url =
-  "https://job-boards.greenhouse.io/rubrik/jobs/8166537";
+const url = "https://job-boards.greenhouse.io/rubrik/jobs/8166537";
 const labels = [
   ["First name", "Test"],
   ["Last name", "Person"],
@@ -90,6 +89,7 @@ const html =
     channel: "chromium",
     headless: true,
     args: [
+      "--enable-unsafe-extension-debugging",
       "--disable-extensions-except=" + dir,
       "--load-extension=" + dir,
       "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1",
@@ -116,7 +116,10 @@ const html =
     p.setDefaultTimeout(13000);
     p.on("pageerror", (e) => console.warn(e.message.slice(0, 150)));
     await p.goto(origin);
-    const create = p.getByRole("button", { name: "Create account", exact: true });
+    const create = p.getByRole("button", {
+      name: "Create account",
+      exact: true,
+    });
     await create.click();
     await p.getByRole("heading", { name: "Create your account" }).waitFor();
     const signupEmail = "new-workspace@example.org";
@@ -126,11 +129,14 @@ const html =
         await p.getByRole("button", { name: "Forgot password?" }).click();
       }
       await p.fill("[name=email]", signupEmail);
-      const password = action === "register" ? "new-fixture-password" : "changed-fixture-password";
+      const password =
+        action === "register"
+          ? "new-fixture-password"
+          : "changed-fixture-password";
       if (action !== "login") {
         await p.click("form .primary");
         await p.fill("[name=code]", "012345");
-        assert.ok(await p.locator("[name=email]").isEditable() === false);
+        assert.ok((await p.locator("[name=email]").isEditable()) === false);
         await p.fill("[name=password]", password);
         await p.fill("[name=confirm]", "deliberate-mismatch");
         await p.click("form .primary");
@@ -138,16 +144,23 @@ const html =
         await p.fill("[name=confirm]", password);
       }
       await p.fill("[name=password]", password);
-      const submitted = p.waitForResponse((r) => r.url() === origin + "/api/auth/" + action);
+      const submitted = p.waitForResponse(
+        (r) => r.url() === origin + "/api/auth/" + action,
+      );
       await p.click("form .primary");
       assert.equal((await submitted).status(), 200);
       if (action === "reset") {
         await p.getByText(/Password updated/).waitFor();
-        assert.equal((await browser.request.get(origin + "/api/state")).status(), 401);
+        assert.equal(
+          (await browser.request.get(origin + "/api/state")).status(),
+          401,
+        );
         continue;
       }
       await signOut.waitFor();
-      const workspace = await (await browser.request.get(origin + "/api/state")).json();
+      const workspace = await (
+        await browser.request.get(origin + "/api/state")
+      ).json();
       assert.equal(workspace.email, signupEmail);
       assert.deepEqual(workspace.profile, {});
       assert.equal(workspace.defaults.cgpa, "");
@@ -155,7 +168,9 @@ const html =
       await signOut.click();
       await create.waitFor();
     }
-    console.log("Hosted verified signup, workspace isolation, password reset and repeat login passed.");
+    console.log(
+      "Hosted verified signup, workspace isolation, password reset and repeat login passed.",
+    );
     await p.fill("[name=email]", "test@example.org");
     await p.fill("[name=password]", "fixture-password");
     await p.click("form .primary");
@@ -166,22 +181,113 @@ const html =
       .click();
     const panel = p.locator("dialog");
     await panel.getByText(/Technical resume ready/).waitFor();
-    await panel.getByText(/Orbit extension connected/).waitFor();
     const apply = panel.getByRole("link", { name: "Apply", exact: true });
-    assert.equal(await apply.getAttribute("href"), url);
-    const opened = browser.waitForEvent("page", { timeout: 15000 });
+    assert.equal(await apply.getAttribute("data-orbit-request"), null);
+    const opened = browser.waitForEvent("page", { timeout: 12000 });
     await apply.click();
     const target = await opened;
-    target.on("pageerror", (e) => console.log(e.message));
-    await panel
-      .getByText(/fields filled/)
-      .waitFor({ timeout: 18000 })
-      .catch(async (e) => {
-        console.error(await panel.getByRole("status").allTextContents());
-        throw e;
+    await target.waitForURL(url);
+    async function popup(page) {
+      await page.bringToFront();
+      const chrome = await browser.browser().newBrowserCDPSession();
+      const { targetInfos } = await chrome.send("Target.getTargets", {
+        filter: [{ type: "tab" }],
       });
-    assert.equal(target.url(), url);
-    await panel.getByText(/25 of 25 entries matched/).waitFor();
+      const targetInfo = targetInfos.find((t) => t.url === page.url());
+      if (!targetInfo)
+        throw Error(
+          JSON.stringify(targetInfos.map((t) => [t.type, t.url.slice(0, 25)])),
+        );
+      const { extensions } = await chrome.send("Extensions.getExtensions");
+      const ext = extensions.find((e) => e.name.includes("Orbit"));
+      assert.equal(ext.version, "4.0.0");
+      const previous = new Set(
+        (await chrome.send("Target.getTargets")).targetInfos.map(
+          (t) => t.targetId,
+        ),
+      );
+      await chrome.send("Extensions.triggerAction", {
+        id: ext.id,
+        targetId: targetInfo.targetId,
+      });
+      // Chrome exposes toolbar popups as independent CDP targets.
+      const pause = () => new Promise((resolve) => setTimeout(resolve, 100));
+      let popup;
+      for (let n = 0; n < 40 && !popup; n++) {
+        await pause();
+        popup = (await chrome.send("Target.getTargets")).targetInfos.find(
+          (t) =>
+            !previous.has(t.targetId) &&
+            t.url === "chrome-extension://" + ext.id + "/popup.html",
+        );
+      }
+      assert.ok(popup, "Orbit popup missing");
+      const { sessionId } = await chrome.send("Target.attachToTarget", {
+        targetId: popup.targetId,
+      });
+      let sequence = 0;
+      const calls = new Map();
+      chrome.on("Target.receivedMessageFromTarget", (event) => {
+        if (event.sessionId !== sessionId) return;
+        const msg = JSON.parse(event.message);
+        calls.get(msg.id)?.(msg);
+      });
+      async function send(method, params) {
+        const id = ++sequence;
+        const reply = new Promise((resolve) => calls.set(id, resolve));
+        await chrome.send("Target.sendMessageToTarget", {
+          sessionId,
+          message: JSON.stringify({ id, method, params }),
+        });
+        const msg = await reply;
+        calls.delete(id);
+        assert.ok(!msg.error, JSON.stringify(msg.error));
+        return msg.result;
+      }
+      const evaluate = async (expression) =>
+        (await send("Runtime.evaluate", { expression, returnByValue: true }))
+          .result.value;
+      async function wait(expression) {
+        for (let i = 0; i < 40; i++) {
+          if (await evaluate(expression)) return;
+          await pause();
+        }
+        throw Error("Popup: " + (await evaluate("document.body.innerText")));
+      }
+      await wait("document.querySelector('#action:enabled')!=null");
+      async function click(expected) {
+        const point = await evaluate(
+          "(()=>{const b=document.querySelector('#action').getBoundingClientRect();return {x:b.x+10,y:b.y+10}})()",
+        );
+        for (const type of ["mousePressed", "mouseReleased"])
+          await send("Input.dispatchMouseEvent", {
+            type,
+            ...point,
+            button: "left",
+            clickCount: 1,
+          });
+        await wait(
+          "document.querySelector('#status').innerText.includes(" +
+            JSON.stringify(expected) +
+            ")",
+        );
+      }
+      return {
+        evaluate,
+        click,
+        close: () =>
+          chrome.send("Target.closeTarget", { targetId: popup.targetId }),
+      };
+    }
+    assert.equal(await target.locator("#f0").inputValue(), "");
+    const view = await popup(target);
+    assert.equal(await target.locator("#f0").inputValue(), "");
+    assert.equal(
+      await view.evaluate("document.querySelector('#resume').value"),
+      "",
+    );
+    await view.evaluate("document.querySelector('#resume').selectedIndex=1");
+    await view.click("25 of 25 entries confirmed");
     for (let i = 0; i < labels.length; i++)
       assert.equal(
         await target.locator("#f" + i).inputValue(),
@@ -207,58 +313,38 @@ const html =
     );
     assert.deepEqual(Buffer.from(file), await expected.body());
     assert.equal(state.jobs[0].status, "Saved");
-    const request = JSON.parse(
-      await apply.getAttribute("data-orbit-request"),
-    ).request;
-    for (const change of [{ destination: request.destination + "0" }, { tailorKey: "stale" }]) {
-      const rejected = await browser.request.post(
-        origin + "/api/jobs/1/apply",
-        {
-          headers: { Origin: origin, "X-Orbit": "1" },
-          data: { ...request, ...change },
-        },
-      );
-      assert.equal(rejected.status(), 409);
-    }
+    await view.close().catch(() => {});
     await target.close();
-    await browser.route(url, (route) =>
-      route.fulfill({
+    const external = "https://example.org/register";
+    await browser.route(external, (r) =>
+      r.fulfill({
         contentType: "text/html",
-        body: html.replace(
-          "<form ",
-          '<input autocomplete="one-time-code"><form ',
-        ),
+        body: '<main><input name="firstName"><input autocomplete="email"><label>Consent<input id="consent" type="checkbox"></label><input type="hidden" name="phone"><input type="file" id="resume"></main>',
       }),
     );
-    const stopped = browser.waitForEvent("page");
-    await apply.click();
-    const challenged = await stopped;
-    await panel.getByText(/security check appeared/).waitFor();
-    assert.equal(await challenged.locator("#f0").inputValue(), "");
-    assert.equal(await challenged.evaluate(() => window.submits), 0);
-    await challenged.close();
-    // Even a failed server recheck must not prevent opening the career page.
-    // Hold the response until the browser has opened the correct posting.
-    const release = Promise.withResolvers();
-    await browser.route(origin + "/api/jobs/*/apply", async (route) => {
-      await release.promise;
-      await route.fulfill({status:409,json:{detail:"Posting changed"}});
-    });
-    const manual = browser.waitForEvent("page", {timeout:10000});
-    await apply.click();
-    const listing = await manual;
-    await listing.waitForURL(url);
-    release.resolve();
-    await panel.getByText(/Could not verify this posting/).waitFor();
-    assert.equal(await listing.locator("#f0").inputValue(), "");
-    assert.equal(await listing.evaluate(() => window.submits), 0);
-    await listing.close();
+    const other = await browser.newPage();
+    await other.goto(external);
+    const v = await popup(other);
+    assert.equal(await other.locator("input").first().inputValue(), "");
+    await v.click("2 of 2 entries confirmed");
+    assert.equal(
+      await other.locator("[autocomplete=email]").inputValue(),
+      "test@example.org",
+    );
+    assert.equal(await other.locator("#resume").inputValue(), "");
+    assert.equal(await other.locator("#consent").isChecked(), false);
+    await v.click("No matching empty fields");
+    await v.close().catch(() => {});
+    await other.setContent(
+      '<form><input name="email"><input type="password"></form>',
+    );
+    const safe = await popup(other);
+    await safe.click("Stopped");
+    assert.equal(await other.locator("[name=email]").inputValue(), "");
     assert.equal(forms, 1);
     assert.equal(attempts, 0);
     console.log(
-      "Hosted Apply passed. Matched",
-      labels.length,
-      "answers, start quarter and exact tailored PDF. NDA, consent and incompatible grade left manual. Zero submissions.",
+      "Manual popup, 25 entries, PDF, external form, repeat click, password protection and zero submissions passed.",
     );
   } finally {
     await browser.close();

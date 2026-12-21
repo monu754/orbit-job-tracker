@@ -2,9 +2,15 @@
 const rules = [
   [/^(?:first|given) name$/i, "first"],
   [/^(?:last name|family name|surname)$/i, "last"],
-  [/^(?:full |legal |your )?name$/i, "name"],
+  [
+    /^(?:(?:your |applicant |candidate )?(?:full |legal )?name|name as per resume)$/i,
+    "name",
+  ],
   [/^(?:personal |your )?e ?mail( address)?$/i, "email"],
-  [/^(?:your |mobile )?(phone|mobile|telephone)( number)?$/i, "phone"],
+  [
+    /^(?:your |mobile |contact )?(phone|mobile|telephone)( number| no\.?)?$|^contact (?:number|no\.?)$/i,
+    "phone",
+  ],
   [
     /^(?:linkedin|linked in)( profile)?( url| link)?$|^linkedin profile, github, personal website, or portfolio$/i,
     "linkedin",
@@ -180,7 +186,7 @@ function keyFor(row, p) {
   )
     return "year";
   if (key === "dial" && label.toLowerCase() === "country" && !row.phoneGroup)
-    return null;
+    return "country";
   if (!key && p.indiaRole) {
     if (
       /^are you (?:legally )?(?:authorized|eligible) to work in (?:the country where this (?:job|role) is based|the country of employment)\??$/i.test(
@@ -230,10 +236,24 @@ function inspect(e) {
     (text && text !== "*" ? text : labelNode?.innerText) ||
     e.closest(".application-question")?.querySelector(".application-label")
       ?.innerText ||
+    e.closest('[role="listitem"]')?.querySelector('[role="heading"]')
+      ?.innerText ||
     e.placeholder ||
-    e.name ||
-    e.id ||
-    "";
+    {
+      "given-name": "First name",
+      "family-name": "Last name",
+      name: "Full name",
+      email: "Email",
+      tel: "Phone",
+      "address-level2": "City",
+      "country-name": "Country",
+      organization: "Current employer",
+    }[e.autocomplete?.split(" ").pop()] ||
+    (
+      e.name ||
+      e.id ||
+      (e.type === "tel" ? "phone" : e.type === "email" ? "email" : "")
+    ).replace(/([a-z])([A-Z])/g, "$1 $2");
   const combo = e.getAttribute("role") === "combobox";
   const scope = combo ? e.parentElement?.parentElement : null;
   const selected = scope?.querySelector(

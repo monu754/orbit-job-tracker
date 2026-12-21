@@ -1,4 +1,4 @@
-// Runs in the isolated world of the exact posting opened by the worker.
+// Injected into one document only after a trusted Start filling click.
 // Field labels, eligibility, grade-scale rules and option matching are shared
 // with the local Playwright runner in fields.js.
 (() => {
@@ -16,7 +16,7 @@
     window === top &&
     ![
       ...document.querySelectorAll(
-        'input[type=password],input[autocomplete="one-time-code"],iframe[src*="captcha" i],iframe[title*="captcha" i],iframe[title*="challenge" i]',
+        'input[type=password],input[autocomplete="one-time-code"],input[autocomplete*="cc-" i],iframe[src*="captcha" i],iframe[title*="captcha" i],iframe[title*="challenge" i]',
       ),
     ].some((el) => {
       if (!visible(el)) return false;
@@ -36,21 +36,24 @@
         src.searchParams.get("size") !== "invisible"
       );
     });
-  function application() {
-    const forms = Array.from(document.forms).filter((form) => {
-      if (!visible(form)) return false;
-      const keys = controls(form)
-        .filter(visible)
-        .map((e) => keyFor(inspect(e), {}));
-      return (
-        keys.includes("email") &&
-        (keys.includes("name") || keys.includes("first"))
-      );
-    });
-    return forms.length === 1 ? forms[0] : null;
+  function application(profile) {
+    const groups = new Map();
+    for (const el of controls(document)) {
+      if (!visible(el) || el.disabled) continue;
+      const key = keyFor(inspect(el), profile);
+      if (!key || (!profile[key] && key !== "file")) continue;
+      const owner = el.form || el.closest('[role="form"]') || document.body;
+      if (!groups.has(owner)) groups.set(owner, new Set());
+      groups.get(owner).add(key);
+    }
+    const focused = document.activeElement;
+    const selected = focused?.form || focused?.closest('[role="form"]');
+    if (groups.has(selected)) return selected;
+    const ranked = [...groups].sort((a, b) => b[1].size - a[1].size);
+    if (ranked.length > 1 && ranked[0][1].size === ranked[1][1].size)
+      return null;
+    return ranked[0]?.[0] || document.body;
   }
-  globalThis.orbitProbe = (url) =>
-    !allowed(url) ? "blocked" : application() ? "ready" : "waiting";
 
   function change(el, value, property = "value") {
     Object.getOwnPropertyDescriptor(
@@ -140,24 +143,19 @@
   }
 
   globalThis.orbitFill = async (data) => {
-    const form = application(),
-      safe = () => form?.isConnected && allowed(data.url);
-    if (!safe()) return { reason: "blocked" };
+    if (!allowed(data.url)) return { reason: "blocked" };
     const p = { ...data.profile },
-      target = new URL(data.destination),
       resume = data.resume;
-    if (
-      target.hostname !== "job-boards.greenhouse.io" ||
-      target.searchParams.get("for") !== "rubrik"
-    ) {
-      delete p.rubrikHistory;
-      delete p.rubrikOnsite2027;
-    } else if (target.searchParams.get("token") !== "8166537")
-      delete p.rubrikOnsite2027;
     const parts = p.name.trim().split(/\s+/);
-    if (parts.length === 2) [p.first, p.last] = parts;
+    p.first = parts[0];
+    if (parts.length > 1) p.last = parts.slice(1).join(" ");
     p.city = p.location?.split(",")[0].trim();
     p.dial = /^\+91[ -]?\d/.test(p.phone || "") ? "+91" : "";
+    const form = application(p);
+    if (!form) return { reason: "multiple" };
+    const safe = () => form.isConnected && allowed(data.url);
+    const belongs = (el) =>
+      (el.form || el.closest('[role="form"]') || document.body) === form;
     p.educationForm = !!form.querySelector('[id="school--0"]');
     p.separateUniversity =
       p.educationForm &&
@@ -171,6 +169,7 @@
       selections = [];
     const priority = { dial: 1, phone: 2, otherSchool: 3, file: 4 };
     const items = controls(form)
+      .filter(belongs)
       .map((el) => ({ el, key: keyFor(inspect(el), p) }))
       .filter((i) => i.key)
       .sort((a, b) => (priority[a.key] || 0) - (priority[b.key] || 0));
@@ -189,7 +188,7 @@
         row.disabled ||
         !el.isConnected ||
         keyFor(row, p) !== key ||
-        el.form !== form ||
+        !belongs(el) ||
         row.type === "hidden"
       )
         continue;
@@ -249,7 +248,7 @@
             continue;
           }
         } else if (key === "start" && row.type === "checkbox") {
-          el.click();
+          change(el, true, "checked");
         } else {
           if (
             row.readonly ||
@@ -281,6 +280,7 @@
     await delay(350);
     if (!safe()) return report("blocked");
     for (const el of controls(form)) {
+      if (!belongs(el)) continue;
       const row = inspect(el),
         key = keyFor(row, p);
       if (row.disabled || row.type === "hidden") continue;

@@ -44,22 +44,12 @@ def attach(app, current, origin, directory):
     def extension(user=Depends(current)):
         stream = io.BytesIO()
         with ZipFile(stream, "w", compression=ZIP_DEFLATED) as archive:
-            for name in ("manifest.json", "worker.js", "form.js", "popup.js", "popup.html",
-                         "bridge.js", "fields.js", "autofill.js"):
+            for name in ("manifest.json", "popup.js", "popup.html", "fields.js", "autofill.js"):
                 content = (Path("extension") / name).read_text(encoding="utf-8")
                 if name == "manifest.json":
                     manifest = json.loads(content)
-                    manifest.update(
-                        version="3.0.0",
-                        content_scripts=[{"matches": [origin + "/*"], "js": ["bridge.js"]}],
-                        host_permissions=["https://job-boards.greenhouse.io/*", "https://jobs.lever.co/*"],
-                    )
+                    manifest["host_permissions"] = [origin + "/*"]
                     content = json.dumps(manifest)
-                if name == "popup.js":
-                    content = content.replace(
-                        '["http://localhost:3000", "http://127.0.0.1:3000"]',
-                        f'["{origin}"]',
-                    )
                 archive.writestr(name, content)
         return Response(stream.getvalue(), media_type="application/zip", headers={
             "Content-Disposition": 'attachment; filename="orbit-extension.zip"'
