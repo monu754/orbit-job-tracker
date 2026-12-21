@@ -58,6 +58,8 @@ async def lifespan(app):
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 hasher = PasswordHasher()
 attempts = defaultdict(deque)
+signup_attempts = defaultdict(deque)
+signup_lock = threading.Lock()
 secure = os.getenv("SECURE_COOKIE") == "1"
 origins = os.getenv("ORIGINS", "http://127.0.0.1:3000,http://localhost:3000").split(",")
 
@@ -114,21 +116,53 @@ class Auth(BaseModel):
     newPassword: str | None = Field(None, min_length=10, max_length=200)
 
 
+def signup_enabled():
+    return os.getenv("ALLOW_SIGNUP", "1") == "1"
+
+
+@app.get("/api/auth/options")
+def auth_options():
+    return {"allowSignup": signup_enabled()}
+
+
+def limit_registration(host):
+    # A separate budget keeps signup bursts from preventing existing logins.
+    now = time.monotonic()
+    with signup_lock:
+        for key, times in list(signup_attempts.items()):
+            while times and times[0] <= now - 300:
+                times.popleft()
+            if not times:
+                del signup_attempts[key]
+        if len(signup_attempts[host]) >= 10:
+            raise HTTPException(429, "Too many signup attempts. Try again in five minutes.")
+        signup_attempts[host].append(now)
+
+
 @app.post("/api/auth/{mode}")
 def auth(mode: str, data: Auth, req: Request, response: Response, db=Depends(database)):
     email = data.email.lower()
+    if mode == "register":
+        if not signup_enabled():
+            raise HTTPException(403, "Account creation is disabled")
+        if os.getenv("ORBIT_HOSTED") == "1":
+            limit_registration(req.client.host)
     failures = attempts[req.client.host]
     while failures and failures[0] < time.time() - 300:
         failures.popleft()
     if len(failures) >= 12:
         raise HTTPException(429, "Try again in five minutes.")
     u = db.query(User).filter_by(email=email).first()
-    if mode == "register" and os.getenv("ALLOW_SIGNUP", "1") == "1":
+    if mode == "register":
         if u:
             raise HTTPException(409, "Account unavailable. Sign in instead.")
         u = User(email=email, password=hasher.hash(data.password))
         db.add(u)
-        db.flush()
+        try:
+            db.flush()
+        except IntegrityError:
+            db.rollback()
+            raise HTTPException(409, "Account unavailable. Sign in instead.")
     elif mode in ("login", "change"):
         try:
             if not u or not hasher.verify(u.password, data.password):

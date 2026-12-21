@@ -79,6 +79,20 @@ function Login({
   busy: boolean;
 }) {
   const [reg, set] = useState(false);
+  const [allowSignup, setAllowSignup] = useState<boolean>();
+  useEffect(() => {
+    let active = true;
+    api("auth/options")
+      .then((options) => {
+        if (active) setAllowSignup(options.allowSignup === true);
+      })
+      .catch(() => {
+        if (active) setAllowSignup(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
   return (
     <main className="login">
       <div className="authSide">
@@ -95,7 +109,7 @@ function Login({
           <h1>{reg ? "Create your account" : "Welcome back"}</h1>
           <p>
             {reg
-              ? "Get started with your personal workspace."
+              ? "Start with your own private job search workspace."
               : "Sign in to your job search workspace."}
           </p>
           <label>
@@ -103,6 +117,7 @@ function Login({
             <input
               name="email"
               type="email"
+              maxLength={254}
               autoComplete="email"
               placeholder="you@example.com"
               required
@@ -111,9 +126,11 @@ function Login({
           <label>
             Password
             <input
+              key={reg ? "new" : "current"}
               name="password"
               type="password"
               minLength={10}
+              maxLength={200}
               placeholder="At least 10 characters"
               autoComplete={reg ? "new-password" : "current-password"}
               required
@@ -122,14 +139,16 @@ function Login({
           <button disabled={busy} className="primary">
             {reg ? "Create account" : "Sign in"} <ArrowRight />
           </button>
-          {process.env.NEXT_PUBLIC_ORBIT_HOSTED === "1" ? (
-            <small>Private workspace · Sign in with your existing Orbit account.</small>
-          ) : <center>
-            {reg ? "Already have an account?" : "New to Orbit?"}{" "}
-            <button type="button" className="link" onClick={() => set(!reg)}>
-              {reg ? "Sign in" : "Create account"}
+          {allowSignup && (
+            <button
+              type="button"
+              className="outline"
+              disabled={busy}
+              onClick={() => set(!reg)}
+            >
+              {reg ? "Back to sign in" : "Create account"}
             </button>
-          </center>}
+          )}
         </form>
       </div>
       <div className="authArt">

@@ -1088,12 +1088,13 @@ body:has(dialog[open]) {
   margin: -11px 0 10px;
 }
 .authSide input,
-.authSide button.primary {
+.authSide button.primary,
+.authSide button.outline {
   height: 46px;
 }
-.authSide center {
-  font-size: 13px;
-  color: var(--soft);
+.authSide button.outline {
+  margin-top: -8px;
+  color: var(--green);
 }
 .authArt {
   border-radius: 24px;

@@ -57,7 +57,7 @@ Copy [.env.example](../.env.example) to `.env` once. Keep existing settings when
 | `DATABASE_URL` | `sqlite:///orbit.db` | Local SQLite file. An optional PostgreSQL connection uses `postgresql+psycopg://user:password@host:5432/orbit`. |
 | `API_ORIGIN` | `http://127.0.0.1:8010` | FastAPI origin used by Next.js rewrites. Set it before `npm run build`. |
 | `ORIGINS` | `http://127.0.0.1:3000,http://localhost:3000` | Comma-separated allowed browser origins. |
-| `ALLOW_SIGNUP` | `1` | Allows account creation. Set to `0` after provisioning a private workspace. |
+| `ALLOW_SIGNUP` | Local `1`, hosted `0` | Set to `1` to show **Create account** and allow new accounts. Set to `0` for an existing-account-only deployment. |
 | `SECURE_COOKIE` | `0` | Use `1` with HTTPS. Keep `0` on local HTTP. |
 | `ORBIT_LOCAL_APPLY` | `0` | Set to `1` only on a personal desktop with Playwright Chromium installed. |
 | `GREENHOUSE`, `LEVER` | Built-in board lists | Use comma-separated public board identifiers without spaces. Leave commented for defaults. An empty value disables that provider. |
@@ -121,7 +121,9 @@ Expect `All autofill checks passed.` and `Isolated browser workflow passed`. The
 
 ## Hosting considerations
 
-The Dockerfile builds a static Next.js export with `NEXT_PUBLIC_ORBIT_HOSTED=1` and runs one FastAPI process serving both the UI and API. Set the private PostgreSQL connection in `DATABASE_URL` and provide the exact HTTPS site origin through `RENDER_EXTERNAL_URL` or `ORBIT_PUBLIC_URL`. Provision the account and tables privately first. This mode requires TLS, disables signup and local process launches, and serves a site-specific browser extension to signed-in users at `/api/extension`. The health endpoint is `/healthz`.
+The Dockerfile builds a static Next.js export with `NEXT_PUBLIC_ORBIT_HOSTED=1` and runs one FastAPI process serving both the UI and API. Set the private PostgreSQL connection in `DATABASE_URL` and provide the exact HTTPS site origin through `RENDER_EXTERNAL_URL` or `ORBIT_PUBLIC_URL`. This mode requires TLS, disables local process launches, and serves a site-specific browser extension to signed-in users at `/api/extension`. The health endpoint is `/healthz`.
+
+For open registration, set `ALLOW_SIGNUP=1` on the web service and redeploy. The sign-in page reads `GET /api/auth/options` at runtime. Anyone with access to the site can create an independent workspace with an email address and password. Email ownership is not verified. Hosted registration allows ten attempts per client address per five minutes per process. Users share the service's compute and storage quotas. Changing the setting back to `0` keeps existing accounts and sign-in available.
 
 To test one-click Apply, build the hosted frontend, then run `node tests/hosted_apply.cjs out` from the repository root with port 18012 free and Playwright Chromium installed. The suite uses a temporary database, the real extension ZIP and a local mock form. It blocks external delivery and checks attachment bytes, saved answers, stale requests, verification challenges, consent and submission count.
 

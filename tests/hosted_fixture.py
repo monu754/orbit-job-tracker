@@ -12,7 +12,7 @@ assert tmp.name.startswith("orbit-apply-") and site.joinpath("index.html").exist
 origin = "http://127.0.0.1:18012"
 os.environ.update(
     DATABASE_URL=f"sqlite:///{tmp.as_posix()}/test.db", ORIGINS=origin,
-    ORBIT_HOSTED="1", ALLOW_SIGNUP="0", SECURE_COOKIE="1",
+    ORBIT_HOSTED="1", ALLOW_SIGNUP="1", SECURE_COOKIE="1",
     ORBIT_LOCAL_APPLY="0", GREENHOUSE="", LEVER="", LLM_API_KEY="",
 )
 from backend import discovery, main

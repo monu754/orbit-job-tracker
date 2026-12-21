@@ -28,7 +28,8 @@ def configure():
     )
     os.environ.update(
         DATABASE_URL=db_url.render_as_string(hide_password=False),
-        SECURE_COOKIE="1", ALLOW_SIGNUP="0", ORBIT_LOCAL_APPLY="0", ORIGINS=origin,
+        SECURE_COOKIE="1", ALLOW_SIGNUP=os.getenv("ALLOW_SIGNUP", "0"),
+        ORBIT_LOCAL_APPLY="0", ORIGINS=origin,
         ORBIT_HOSTED="1",
     )
     return origin

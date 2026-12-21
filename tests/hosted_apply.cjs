@@ -116,6 +116,27 @@ const html =
     p.setDefaultTimeout(13000);
     p.on("pageerror", (e) => console.warn(e.message.slice(0, 150)));
     await p.goto(origin);
+    const create = p.getByRole("button", { name: "Create account", exact: true });
+    await create.click();
+    await p.getByRole("heading", { name: "Create your account" }).waitFor();
+    const signupEmail = "new-workspace@example.org";
+    const signOut = p.getByRole("button", { name: "Sign out" });
+    for (const action of ["register", "login"]) {
+      await p.fill("[name=email]", signupEmail);
+      await p.fill("[name=password]", "new-fixture-password");
+      const submitted = p.waitForResponse((r) => r.url() === origin + "/api/auth/" + action);
+      await p.click("form .primary");
+      assert.equal((await submitted).status(), 200);
+      await signOut.waitFor();
+      const workspace = await (await browser.request.get(origin + "/api/state")).json();
+      assert.equal(workspace.email, signupEmail);
+      assert.deepEqual(workspace.profile, {});
+      assert.equal(workspace.defaults.cgpa, "");
+      assert.deepEqual(workspace.jobs, []);
+      await signOut.click();
+      await create.waitFor();
+    }
+    console.log("Hosted signup, empty private workspace, logout and repeat login passed.");
     await p.fill("[name=email]", "test@example.org");
     await p.fill("[name=password]", "fixture-password");
     await p.click("form .primary");

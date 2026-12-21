@@ -24,7 +24,7 @@ class HostedTest(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             configure()
         os.environ.update(
-            ALLOW_SIGNUP="1", ORBIT_LOCAL_APPLY="1", SECURE_COOKIE="0",
+            ORBIT_LOCAL_APPLY="1", SECURE_COOKIE="0",
             DATABASE_URL="postgresql://example:placeholder@db.example.org/orbit",
         )
         self.assertEqual(configure(), "https://orbit.example.org")
@@ -34,6 +34,11 @@ class HostedTest(unittest.TestCase):
         self.assertEqual(os.environ["ORIGINS"], "https://orbit.example.org")
         self.assertEqual(make_url(os.environ["DATABASE_URL"]).query["sslmode"], "verify-full")
         self.assertTrue(Path(make_url(os.environ["DATABASE_URL"]).query["sslrootcert"]).is_file())
+        os.environ["ALLOW_SIGNUP"] = "1"
+        configure()
+        self.assertEqual(os.environ["ALLOW_SIGNUP"], "1")
+        self.assertEqual(os.environ["ORBIT_LOCAL_APPLY"], "0")
+        self.assertEqual(os.environ["SECURE_COOKIE"], "1")
 
     def test_static_mount_and_private_extension(self):
         def require_account():

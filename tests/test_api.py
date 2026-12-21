@@ -42,6 +42,55 @@ auth = dict(email=profile["email"], password="test-password-1234")
 
 
 class TestWorkspace(unittest.TestCase):
+    def test_hosted_signup(self):
+        from backend import main
+
+        origin = "https://orbit.example.org"
+        headers = {"x-orbit": "1", "origin": origin}
+        signup = "/api/auth/register"
+        first = dict(auth, email="hosted-first@example.org")
+        second = dict(auth, email="hosted-second@example.org")
+        with (
+            patch.dict(os.environ, ORBIT_HOSTED="1", ALLOW_SIGNUP="0"),
+            patch.object(main, "origins", [origin]),
+            patch.object(main, "secure", True),
+            patch.dict(main.signup_attempts, clear=True),
+            TestClient(app, base_url=origin, headers=headers) as c,
+        ):
+            self.assertFalse(c.get("/api/auth/options").json()["allowSignup"])
+            self.assertEqual(c.post(signup, json=first).status_code, 403)
+            os.environ["ALLOW_SIGNUP"] = "1"
+            self.assertEqual(c.get("/api/auth/options").json(), {"allowSignup": True})
+            self.assertEqual(c.post(signup, json=first, headers={"origin": "https://other.example.org"}).status_code, 403)
+            self.assertEqual(c.post(signup, json=dict(first, password="short")).status_code, 422)
+            response = c.post(signup, json=first)
+            response.raise_for_status()
+            for flag in ("secure", "httponly", "samesite=strict"):
+                self.assertIn(flag, response.headers["set-cookie"].lower())
+            c.post("/api/profile", json=profile).raise_for_status()
+            c.post("/api/autofill", json={"cgpa": "8.5"}).raise_for_status()
+            jid = c.post("/api/jobs/0", json=job).json()
+            c.post("/api/logout", json={}).raise_for_status()
+            duplicate = dict(first, email=first["email"].upper())
+            self.assertEqual(c.post(signup, json=duplicate).status_code, 409)
+            self.assertEqual(c.get("/api/state").status_code, 401)
+            c.post(signup, json=second).raise_for_status()
+            fresh = c.get("/api/state").json()
+            for key in ("jobs", "resumes", "events"):
+                self.assertEqual(fresh[key], [])
+            self.assertEqual(fresh["profile"], {})
+            self.assertEqual(fresh["defaults"]["cgpa"], "")
+            self.assertEqual(c.get(f"/api/jobs/{jid}/resumes").status_code, 404)
+            with zipfile.ZipFile(io.BytesIO(c.get("/api/backup").content)) as backup:
+                self.assertEqual(backup.namelist(), ["workspace.json"])
+                self.assertNotIn(first["email"].encode(), backup.read("workspace.json"))
+            c.post("/api/logout", json={}).raise_for_status()
+            for _ in range(7):
+                self.assertEqual(c.post(signup, json=duplicate).status_code, 409)
+            self.assertEqual(c.post(signup, json=duplicate).status_code, 429)
+            c.post("/api/auth/login", json=first).raise_for_status()
+            self.assertEqual(c.get("/api/state").json()["defaults"]["cgpa"], "8.5")
+
     def test_availability(self):
         self.assertEqual(closing_date("Apply by 5th January 2026."), "2026-01-05")
         self.assertEqual(
