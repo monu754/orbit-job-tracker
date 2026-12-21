@@ -122,12 +122,14 @@ function Login({
           <button disabled={busy} className="primary">
             {reg ? "Create account" : "Sign in"} <ArrowRight />
           </button>
-          <center>
+          {process.env.NEXT_PUBLIC_ORBIT_HOSTED === "1" ? (
+            <small>Private workspace · Sign in with your existing Orbit account.</small>
+          ) : <center>
             {reg ? "Already have an account?" : "New to Orbit?"}{" "}
             <button type="button" className="link" onClick={() => set(!reg)}>
               {reg ? "Sign in" : "Create account"}
             </button>
-          </center>
+          </center>}
         </form>
       </div>
       <div className="authArt">

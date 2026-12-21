@@ -229,7 +229,7 @@ def import_url(url):
 
 def discover():
     jobs, errors = [], []
-    with ThreadPoolExecutor(max_workers=5) as pool:
+    with ThreadPoolExecutor(max_workers=2 if os.getenv("ORBIT_HOSTED") == "1" else 5) as pool:
         tasks = {
             pool.submit(fetch, b, l): b
             for l, boards in enumerate((GREENHOUSE, LEVER))

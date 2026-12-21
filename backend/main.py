@@ -55,7 +55,7 @@ async def lifespan(app):
     stop.set()
 
 
-app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None)
+app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 hasher = PasswordHasher()
 attempts = defaultdict(deque)
 secure = os.getenv("SECURE_COOKIE") == "1"
@@ -64,16 +64,29 @@ origins = os.getenv("ORIGINS", "http://127.0.0.1:3000,http://localhost:3000").sp
 
 @app.middleware("http")
 async def protect(req: Request, call_next):
+    if secure and req.method != "GET" and not req.headers.get("origin"):
+        return JSONResponse({"detail": "Origin required"}, 403)
     if req.method != "GET" and (
         req.headers.get("x-orbit") != "1"
         or req.headers.get("origin", origins[0]) not in origins
     ):
         return JSONResponse({"detail": "Origin not allowed"}, 403)
-    if int(req.headers.get("content-length", "0")) > 9_000_000:
+    length = req.headers.get("content-length", "0")
+    if not length.isdecimal() or len(length) > 12 or int(length) > 9_000_000:
         return JSONResponse({"detail": "Upload limit is 8 MB"}, 413)
     response = await call_next(req)
     response.headers["Cache-Control"] = "no-store"
     response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["X-Robots-Tag"] = "noindex, nofollow"
+    if secure:
+        response.headers["Strict-Transport-Security"] = "max-age=31536000"
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; "
+            "object-src 'none'; form-action 'self'; img-src 'self' data: blob:; "
+            "style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'"
+        )
     return response
 
 

@@ -32,7 +32,8 @@ async function init() {
       );
     return r.result;
   }
-  if (["http://localhost:3000", "http://127.0.0.1:3000"].includes(url.origin)) {
+  const sources = ["http://localhost:3000", "http://127.0.0.1:3000"];
+  if (sources.includes(url.origin)) {
     const data = JSON.parse(
       await run(
         () => document.querySelector("#orbit-transfer")?.textContent || "null",

@@ -17,7 +17,7 @@ from sqlalchemy.orm import declarative_base, sessionmaker
 
 load_dotenv()
 engine = create_engine(
-    os.getenv("DATABASE_URL", "sqlite:///orbit.db"), pool_pre_ping=True
+    os.getenv("DATABASE_URL", "sqlite:///orbit.db"), pool_pre_ping=True, hide_parameters=True
 )
 Session = sessionmaker(engine, expire_on_commit=False)
 Base = declarative_base()

@@ -1069,8 +1069,9 @@ export function JobPanel({ job, edit }: { job: Partial<Job>; edit: boolean }) {
       </section>
       {!j.applyUrl && j.url && verified(j) && (
         <small>
-          Automatic filling is unavailable for this listing. Open the employer
-          page to apply yourself.
+          {process.env.NEXT_PUBLIC_ORBIT_HOSTED === "1"
+            ? "Apply in your own browser. For help with supported fields, use the Chrome extension under Prepare."
+            : "Automatic filling is unavailable for this listing. Open the employer page to apply yourself."}
         </small>
       )}
       <div className="tabs">
@@ -1163,6 +1164,14 @@ export function JobPanel({ job, edit }: { job: Partial<Job>; edit: boolean }) {
             </div>
           )}
           <h3>Optional Chrome extension</h3>
+          {process.env.NEXT_PUBLIC_ORBIT_HOSTED === "1" && (
+            <p>
+              <a href="/api/extension" download>Download the Orbit extension</a>
+              {" "}for desktop Chrome and extract the ZIP. The extension helps
+              with basic contact fields and your resume. Review remaining answers,
+              signatures and consent on the employer site.
+            </p>
+          )}
           <p>
             Load the extension folder in Chrome’s developer mode. Confirm this
             listing allows assistance and check the destination. Preparing

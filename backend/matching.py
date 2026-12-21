@@ -1,4 +1,5 @@
 import re
+import os
 from functools import lru_cache
 from pathlib import Path
 
@@ -35,7 +36,10 @@ def model():
     tokenizer.enable_truncation(max_length=192)
     tokenizer.enable_padding()
     config = ort.SessionOptions()
-    config.intra_op_num_threads = 3
+    hosted = os.getenv("ORBIT_HOSTED") == "1"
+    config.intra_op_num_threads = 1 if hosted else 3
+    if hosted:
+        config.enable_cpu_mem_arena = False
     return tokenizer, ort.InferenceSession(
         str(MODEL), config, providers=["CPUExecutionProvider"]
     )
@@ -47,8 +51,9 @@ def embed(text):
     words = text.split()
     chunks = [" ".join(words[i : i + 100]) for i in range(0, len(words), 85)]
     vectors = []
-    for offset in range(0, len(chunks), 8):
-        enc = tokenizer.encode_batch(chunks[offset : offset + 8])
+    batch = 2 if os.getenv("ORBIT_HOSTED") == "1" else 8
+    for offset in range(0, len(chunks), batch):
+        enc = tokenizer.encode_batch(chunks[offset : offset + batch])
         mask = np.array([a.attention_mask for a in enc], dtype=np.int64)
         args = dict(
             input_ids=np.array([a.ids for a in enc], dtype=np.int64),
