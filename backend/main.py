@@ -1,0 +1,509 @@
+import hashlib
+import os
+import secrets
+import threading
+import time
+from collections import defaultdict, deque
+from contextlib import asynccontextmanager
+from urllib.parse import quote
+
+from argon2 import PasswordHasher
+from argon2.exceptions import VerificationError
+from fastapi import (
+    BackgroundTasks,
+    Depends,
+    FastAPI,
+    HTTPException,
+    Request,
+    Response,
+    UploadFile,
+)
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
+from sqlalchemy.exc import IntegrityError
+
+from .answers import Answers, application_profile, defaults
+from .apply import destination, launch, progress
+from .assistant import answer, classify_sections
+from .comparison import compare, selected_profile
+from .db import (
+    ApplicationDefaults,
+    Event,
+    Job,
+    Login,
+    Resume,
+    ResumeProfile,
+    Tailored,
+    User,
+    database,
+    init,
+)
+from .discovery import import_url, is_sales
+from .matching import MODEL, assess, evidence
+from .resume import extract, parse
+from .service import Fields, record, running, scan, scheduler
+from .tailoring import ensure_version, revision, suggestions
+from .verification import recheck, status
+
+
+@asynccontextmanager
+async def lifespan(app):
+    init()
+    stop = threading.Event()
+    threading.Thread(target=scheduler, args=(stop,), daemon=True).start()
+    yield
+    stop.set()
+
+
+app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None)
+hasher = PasswordHasher()
+attempts = defaultdict(deque)
+secure = os.getenv("SECURE_COOKIE") == "1"
+origins = os.getenv("ORIGINS", "http://127.0.0.1:3000,http://localhost:3000").split(",")
+
+
+@app.middleware("http")
+async def protect(req: Request, call_next):
+    if req.method != "GET" and (
+        req.headers.get("x-orbit") != "1"
+        or req.headers.get("origin", origins[0]) not in origins
+    ):
+        return JSONResponse({"detail": "Origin not allowed"}, 403)
+    if int(req.headers.get("content-length", "0")) > 9_000_000:
+        return JSONResponse({"detail": "Upload limit is 8 MB"}, 413)
+    response = await call_next(req)
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+def digest(value):
+    return hashlib.sha256(value.encode()).hexdigest()
+
+
+def current(req: Request, db=Depends(database)):
+    session = db.get(Login, digest(req.cookies.get("orbit", "")))
+    if not session or session.expires < time.time():
+        raise HTTPException(401, "Sign in to continue")
+    return db.get(User, session.owner)
+
+
+def owned(db, table, id, u):
+    item = db.query(table).filter_by(id=id, owner=u.id).first()
+    if not item:
+        raise HTTPException(404, "Record not found")
+    return item
+
+
+class Auth(BaseModel):
+    email: str = Field(max_length=254, pattern=r"^\S+@\S+\.\S+$")
+    password: str = Field(min_length=10, max_length=200)
+    newPassword: str | None = Field(None, min_length=10, max_length=200)
+
+
+@app.post("/api/auth/{mode}")
+def auth(mode: str, data: Auth, req: Request, response: Response, db=Depends(database)):
+    email = data.email.lower()
+    failures = attempts[req.client.host]
+    while failures and failures[0] < time.time() - 300:
+        failures.popleft()
+    if len(failures) >= 12:
+        raise HTTPException(429, "Try again in five minutes.")
+    u = db.query(User).filter_by(email=email).first()
+    if mode == "register" and os.getenv("ALLOW_SIGNUP", "1") == "1":
+        if u:
+            raise HTTPException(409, "Account unavailable. Sign in instead.")
+        u = User(email=email, password=hasher.hash(data.password))
+        db.add(u)
+        db.flush()
+    elif mode in ("login", "change"):
+        try:
+            if not u or not hasher.verify(u.password, data.password):
+                raise VerificationError()
+        except VerificationError:
+            failures.append(time.time())
+            raise HTTPException(401, "Incorrect email or password")
+        if mode == "change" and data.newPassword:
+            u.password = hasher.hash(data.newPassword)
+            db.query(Login).filter_by(owner=u.id).delete()
+    else:
+        raise HTTPException(403, "Account creation is disabled")
+    token = secrets.token_urlsafe(32)
+    db.add(Login(owner=u.id, digest=digest(token), expires=time.time() + 604800))
+    db.commit()
+    response.set_cookie(
+        "orbit",
+        token,
+        httponly=True,
+        samesite="strict",
+        secure=secure,
+        max_age=604800,
+        path="/",
+    )
+
+
+@app.post("/api/logout")
+def logout(req: Request, response: Response, db=Depends(database)):
+    db.query(Login).filter_by(digest=digest(req.cookies.get("orbit", ""))).delete()
+    db.commit()
+    response.delete_cookie("orbit")
+
+
+@app.get("/api/state")
+def state(u=Depends(current), db=Depends(database)):
+    def rows(table):
+        return db.query(table).filter_by(owner=u.id).order_by(table.id.desc())
+
+    return dict(
+        email=u.email,
+        profile=u.profile,
+        auto=bool(u.auto),
+        last=u.last_scan,
+        report=u.report,
+        scanning=u.id in running,
+        semantic=MODEL.exists(),
+        defaults=defaults(db, u),
+        cloud=bool(os.getenv("LLM_API_KEY")),
+        jobs=[
+            dict(
+                **j.fields,
+                id=j.id,
+                match=j.match,
+                created=j.created,
+                sales=is_sales(j.fields),
+                tailorKey=revision(u.profile, j.fields)
+                if u.profile.get("name")
+                and evidence(u.profile)
+                and j.fields.get("description", "").strip()
+                else None,
+                availability=(availability := status(j.fields, j.match)),
+                applyUrl=destination(j.fields, j.match)
+                if availability == "Verified"
+                else None,
+            )
+            for j in rows(Job)
+        ],
+        events=[
+            dict(id=e.id, created=e.created, text=e.text, kind=e.kind, job=e.job)
+            for e in rows(Event)
+        ],
+        resumes=[
+            dict(
+                id=r.id,
+                created=r.created,
+                name=r.name,
+                generated=r.generated is not None,
+            )
+            for r in rows(Resume)
+            .outerjoin(Tailored, Tailored.resume == Resume.id)
+            .with_entities(
+                Resume.id,
+                Resume.name,
+                Resume.created,
+                Tailored.resume.label("generated"),
+            )
+        ],
+    )
+
+
+@app.post("/api/autofill")
+def save_defaults(data: Answers, u=Depends(current), db=Depends(database)):
+    if data.resume:
+        owned(db, Resume, data.resume, u)
+    # A save from one panel must not erase fields belonging to the other panel.
+    merged = {**defaults(db, u), **data.model_dump(exclude_unset=True)}
+    try:
+        validated = Answers.model_validate(merged)
+    except ValueError:
+        raise HTTPException(422, "Check the grade and scale before saving.")
+    db.merge(ApplicationDefaults(owner=u.id, answers=validated.model_dump()))
+    db.commit()
+
+
+@app.get("/api/jobs/{id}/autofill")
+def fill_status(id: int, u=Depends(current), db=Depends(database)):
+    owned(db, Job, id, u)
+    return progress(u.id, id)
+
+
+class ApplyRequest(BaseModel):
+    resume: int | None = None
+    source: int | None = None
+    tailorKey: str | None = None
+    destination: str
+
+
+@app.post("/api/jobs/{id}/verify")
+def verify_job(id: int, u=Depends(current), db=Depends(database)):
+    j = owned(db, Job, id, u)
+    result = recheck(j)
+    db.commit()
+    return {"availability": result}
+
+
+@app.post("/api/jobs/{id}/apply")
+def apply_job(
+    id: int, data: ApplyRequest, req: Request, u=Depends(current), db=Depends(database)
+):
+    if req.client.host not in {"127.0.0.1", "::1", "testclient"} or req.headers.get(
+        "origin"
+    ) not in {"http://127.0.0.1:3000", "http://localhost:3000"}:
+        raise HTTPException(
+            403, "Desktop assistance is only available in the local workspace."
+        )
+    j = owned(db, Job, id, u)
+    url = destination(j.fields, j.match)
+    if not url or data.destination != url or status(j.fields, j.match) != "Verified":
+        raise HTTPException(
+            409, "Unavailable or changed listing. Check the employer page manually."
+        )
+    if not u.profile.get("name"):
+        raise HTTPException(422, "Save your profile first.")
+    prefs = defaults(db, u)
+    chosen = j.fields.get("resume") or prefs.get("resume")
+    selected = selected_profile(db, u, data.source)
+    if data.source is not None and not data.tailorKey:
+        raise HTTPException(409, "Review this tailored PDF first.")
+    if data.tailorKey is not None and data.tailorKey != revision(selected, j.fields):
+        raise HTTPException(
+            409,
+            "The job or profile changed. Reopen this job to review the updated resume.",
+        )
+    available = recheck(j)
+    db.commit()
+    if available != "Verified":
+        raise HTTPException(
+            409,
+            "Unable to reconfirm this posting. Autofill stopped. Refresh feeds or check the original listing.",
+        )
+    if "resume" in data.model_fields_set:
+        chosen = data.resume
+    elif data.tailorKey is not None or (
+        j.fields.get("description", "").strip()
+        and evidence(u.profile)
+        and not (j.fields.get("applied") and j.fields.get("resume"))
+    ):
+        chosen = ensure_version(db, u, j, selected).resume
+    resume = owned(db, Resume, chosen, u) if chosen is not None else None
+    fields = application_profile(
+        u.profile, prefs, j.fields.get("location", ""), j.fields.get("verification")
+    )
+    result = launch(url, fields, resume, u.id, j.id)
+    db.add(
+        Event(
+            owner=u.id,
+            job=j.id,
+            kind="Application preparation",
+            text="Started autofill for "
+            + j.fields["company"]
+            + (" · " + resume.name if resume else " · No attachment"),
+        )
+    )
+    db.commit()
+    return result
+
+
+@app.post("/api/scan")
+def run(tasks: BackgroundTasks, u=Depends(current)):
+    if u.id not in running:
+        tasks.add_task(scan, u.id)
+    return {"started": True}
+
+
+@app.get("/api/backup")
+def backup(u=Depends(current), db=Depends(database)):
+    import json
+    import zipfile
+    from tempfile import SpooledTemporaryFile
+
+    from fastapi.responses import StreamingResponse
+    from starlette.background import BackgroundTask
+
+    stream = SpooledTemporaryFile(max_size=8_000_000)
+    with zipfile.ZipFile(stream, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr(
+            "workspace.json", json.dumps(state(u, db), ensure_ascii=False, indent=2)
+        )
+        for r in db.query(Resume).filter_by(owner=u.id).yield_per(1):
+            suffix = ".pdf" if r.name.lower().endswith(".pdf") else ".docx"
+            z.writestr(f"resumes/{r.id}{suffix}", r.data)
+    stream.seek(0)
+    return StreamingResponse(
+        iter(lambda: stream.read(65536), b""),
+        media_type="application/zip",
+        headers={"Content-Disposition": "attachment; filename=orbit-backup.zip"},
+        background=BackgroundTask(stream.close),
+    )
+
+
+@app.post("/api/auto")
+def auto(u=Depends(current), db=Depends(database)):
+    u.auto = int(not u.auto)
+    db.commit()
+
+
+@app.post("/api/import")
+def lookup(payload: dict[str, str], u=Depends(current)):
+    try:
+        return import_url(payload["url"])
+    except Exception:
+        raise HTTPException(
+            422,
+            "Couldn't read this job. Check the HTTPS link or paste the description manually.",
+        )
+
+
+@app.post("/api/jobs/{id}")
+def save(id: int, fields: Fields, u=Depends(current), db=Depends(database)):
+    job = owned(db, Job, id, u) if id else None
+    if fields.resume:
+        owned(db, Resume, fields.resume, u)
+    try:
+        item = record(db, u, fields, job)
+        db.commit()
+    except IntegrityError:
+        raise HTTPException(409, "Job already saved.")
+    return item.id
+
+
+@app.delete("/api/jobs/{id}")
+def remove(id: int, u=Depends(current), db=Depends(database)):
+    job = owned(db, Job, id, u)
+    db.query(Event).filter_by(job=id, owner=u.id).delete()
+    db.delete(job)
+    db.commit()
+
+
+@app.post("/api/events/{id}")
+def interact(
+    id: int, payload: dict[str, str], u=Depends(current), db=Depends(database)
+):
+    owned(db, Job, id, u)
+    if not payload.get("text", "").strip() or len(payload["text"]) > 4000:
+        raise HTTPException(422, "Enter an interaction up to 4,000 characters.")
+    db.add(
+        Event(
+            owner=u.id,
+            job=id,
+            kind=payload.get("kind", "Note")[:40],
+            text=payload["text"],
+        )
+    )
+    db.commit()
+
+
+@app.post("/api/parse")
+def upload(
+    file: UploadFile, cloud: bool = False, u=Depends(current), db=Depends(database)
+):
+    data = file.file.read(8_000_001)
+    if len(data) > 8_000_000:
+        raise HTTPException(413, "Choose a file under 8 MB.")
+    try:
+        text = extract(file.filename, data)
+        profile = parse(text)
+    except Exception:
+        raise HTTPException(
+            422, "Unable to read resume. Use an unlocked, text-based PDF or DOCX."
+        )
+    if cloud:
+        try:
+            profile = classify_sections(text, profile)
+        except Exception:
+            raise HTTPException(
+                502, "Cloud extraction failed. Turn off cloud assistance and retry."
+            )
+    r = Resume(owner=u.id, name=file.filename[:180], data=data)
+    db.add(r)
+    db.flush()
+    db.add(ResumeProfile(resume=r.id, profile=profile))
+    db.commit()
+    return profile
+
+
+@app.post("/api/profile")
+def profile(data: dict[str, str], u=Depends(current), db=Depends(database)):
+    if (
+        len(data) > 30
+        or sum(map(len, data.values())) > 70000
+        or not data.get("name", "").strip()
+    ):
+        raise HTTPException(
+            422, "Provide your name and keep profile under 70,000 characters."
+        )
+    u.profile = data
+    for j in db.query(Job).filter_by(owner=u.id):
+        j.match = assess(data, j.fields)
+    db.add(Event(owner=u.id, kind="Resume", text="Updated profile and match scores"))
+    db.commit()
+
+
+@app.get("/api/jobs/{id}/resumes")
+def recommendations(id: int, u=Depends(current), db=Depends(database)):
+    j = owned(db, Job, id, u)
+    return compare(db, u, j)
+
+
+@app.post("/api/tailor/{id}")
+def tailor(
+    id: int,
+    details: bool = False,
+    source: int | None = None,
+    u=Depends(current),
+    db=Depends(database),
+):
+    j = owned(db, Job, id, u)
+    selected = selected_profile(db, u, source)
+    v = ensure_version(db, u, j, selected)
+    if details:
+        match = assess(selected, j.fields) if source is not None else j.match
+        return dict(
+            id=v.resume,
+            name=db.get(Resume, v.resume).name,
+            highlights=v.highlights,
+            suggestions=suggestions(selected, j, v.highlights, match["missing"]),
+            baseKey=revision(u.profile, j.fields),
+            source=source,
+            revision=v.revision,
+        )
+    return v.resume
+
+
+@app.get("/api/resumes/{id}")
+def download(id: int, u=Depends(current), db=Depends(database)):
+    r = owned(db, Resume, id, u)
+    return Response(
+        r.data,
+        media_type="application/pdf"
+        if r.name.lower().endswith(".pdf")
+        else "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        headers={
+            "Content-Disposition": "attachment; filename*=UTF-8''"
+            + quote(r.name, safe="")
+        },
+    )
+
+
+class Prompt(BaseModel):
+    job: int | None = None
+    kind: str = "Search"
+    question: str = Field(default="", max_length=2000)
+    cloud: bool = False
+
+
+@app.post("/api/ask")
+def ask(data: Prompt, u=Depends(current), db=Depends(database)):
+    j = owned(db, Job, data.job, u) if data.job else None
+    try:
+        return answer(
+            u.profile,
+            db.query(Job).filter_by(owner=u.id).all(),
+            j,
+            data.kind,
+            data.question,
+            data.cloud,
+        )
+    except Exception:
+        raise HTTPException(
+            502, "Assistant unavailable. Check model settings or try local mode."
+        )

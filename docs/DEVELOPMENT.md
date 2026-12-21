@@ -1,0 +1,126 @@
+# Developing and testing Orbit
+
+[README](../README.md) · [User guide](USER_GUIDE.md) · [Publishing to GitHub](GITHUB.md)
+
+Complete the dependency and environment steps in [first-time setup](../README.md#first-time-setup). Run commands from the project root. The examples below use PowerShell. On macOS or Linux, replace `.\.venv\Scripts\python.exe` with `.venv/bin/python`.
+
+## Project structure
+
+| Path | Responsibility |
+| --- | --- |
+| `app/` | Next.js App Router, workspace views, forms, charts, shared data types and API client |
+| `next.config.mjs` | Routes browser requests under `/api/*` to FastAPI |
+| `backend/main.py`, `backend/db.py` | Authentication, endpoints, session and account data, jobs, events and files |
+| `backend/discovery.py`, `verification.py`, `service.py` | Public feeds, posting checks and refresh logic |
+| `backend/resume.py`, `matching.py`, `comparison.py`, `tailoring.py` | Extraction, scoring, source selection and tailored PDF generation |
+| `backend/assistant.py`, `answers.py` | Drafts and reusable application answers |
+| `backend/apply.py`, `apply.cjs` | Posting validation and local Playwright automation |
+| `extension/` | Optional Chrome helper for manual transfers |
+| `tests/` | API tests, synthetic data, browser workflows and form fixtures |
+| `start_orbit.py`, `start-orbit.cmd` | Local launcher and Windows shortcut |
+
+## Development servers
+
+Stop the daily launcher first to free ports 8010 and 3000. Start two terminals in the same project directory.
+
+**Terminal 1 — FastAPI**
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn backend.main:app --host 127.0.0.1 --port 8010 --reload
+```
+
+**Terminal 2 — Next.js**
+
+```powershell
+npm run dev
+```
+
+Open [http://127.0.0.1:3000](http://127.0.0.1:3000). Stop each terminal with **Ctrl+C**. The `npm run api` and `npm test` shortcuts use the shell's `python`, so activate the virtual environment first if using those shortcuts. `npm start` starts only the production frontend and requires a build.
+
+## Check the connection
+
+Run these with both services active. Use `curl` on macOS or Linux.
+
+```powershell
+curl.exe -i http://127.0.0.1:8010/api/state
+curl.exe -i http://127.0.0.1:3000/api/state
+```
+
+An unauthenticated request to each URL should return **401** with `Sign in to continue`. This confirms the API responds and the frontend can reach it. If only the first succeeds, check `API_ORIGIN` and rebuild the production frontend. If neither succeeds, check the API terminal for dependency, port or database errors.
+
+## Configuration
+
+Copy [.env.example](../.env.example) to `.env` once. Keep existing settings when upgrading. Restart after edits. Keep keys and database credentials on the server and out of Git.
+
+| Variable | Local default | Purpose |
+| --- | --- | --- |
+| `DATABASE_URL` | `sqlite:///orbit.db` | Local SQLite file. An optional PostgreSQL connection uses `postgresql+psycopg://user:password@host:5432/orbit`. |
+| `API_ORIGIN` | `http://127.0.0.1:8010` | FastAPI origin used by Next.js rewrites. Set it before `npm run build`. |
+| `ORIGINS` | `http://127.0.0.1:3000,http://localhost:3000` | Comma-separated allowed browser origins. |
+| `ALLOW_SIGNUP` | `1` | Allows account creation. Set to `0` after provisioning a private workspace. |
+| `SECURE_COOKIE` | `0` | Use `1` with HTTPS. Keep `0` on local HTTP. |
+| `ORBIT_LOCAL_APPLY` | `0` | Set to `1` only on a personal desktop with Playwright Chromium installed. |
+| `GREENHOUSE`, `LEVER` | Built-in board lists | Use comma-separated public board identifiers without spaces. Leave commented for defaults. An empty value disables that provider. |
+| `LLM_API_KEY` | Empty | Optional private key for cloud assistance. |
+| `LLM_MODEL` | `gpt-4.1-mini` | Model name sent to the configured service. |
+| `LLM_URL` | `https://api.openai.com/v1/chat/completions` | Compatible chat completions endpoint. |
+
+For a smaller feed, edit the two provider lines in `.env`, restart the API and choose **Refresh feeds**. These are example board identifiers. Openings change over time.
+
+```dotenv
+GREENHOUSE=stripe,rubrik,gitlab
+LEVER=meesho,zeta,cred
+```
+
+### Models and data boundaries
+
+- **Local matching** works without a model download. To add semantic similarity, run `.\.venv\Scripts\python.exe backend/model_setup.py`. It downloads the tokenizer and quantized ONNX weights for `Xenova/all-MiniLM-L6-v2` from Hugging Face into `.models/`. Restart the API.
+- **Local drafts** use profile excerpts, retrieval, counts and templates. Cloud assistance requires a key and a per-use opt-in. The configured provider may receive resume text for classification or profile and job details for drafting. General cloud questions can include up to 30 listings. Review the provider before enabling it.
+- **Desktop Apply** runs on the machine hosting the backend. Employer pages may store data before submission. See [Apply and review](USER_GUIDE.md#apply-and-review).
+- **Account data** is scoped to its owner. Passwords use Argon2 and sessions use HTTP-only cookies with a seven-day expiry. Protect database files, stored resumes and exports separately.
+
+## Run the tests
+
+Use an isolated checkout for validation. The standard tests need no employer credentials, model weights or cloud keys.
+
+### Dependencies, backend and frontend
+
+```powershell
+.\.venv\Scripts\python.exe -m pip check
+.\.venv\Scripts\python.exe -m unittest discover -s tests
+npx tsc --noEmit
+npm run build
+```
+
+The Python tests use a temporary database and mocked feeds. They cover verification, expiry, saved answers, tailoring, backups, account isolation and application safeguards. A successful run ends with `OK`. The TypeScript check and production build should exit successfully.
+
+### Browser and autofill
+
+Install Chromium once. Start the built frontend in terminal 1 if it is not already running.
+
+```powershell
+npx playwright install chromium
+npm start
+```
+
+With port 18011 free, run the following in terminal 2.
+
+```powershell
+node tests/autofill.cjs
+node tests/browser.cjs
+```
+
+Expect `All autofill checks passed.` and `Isolated browser workflow passed`. The browser suite starts a separate local API on port 18011 and redirects test requests to it. It uses temporary files under `.local/`, synthetic resumes and mock forms to test discovery, comparison, PDF selection, stages, mobile layout and autofill without submitting real applications. Stop the test frontend with **Ctrl+C** when finished.
+
+## Updating an installation
+
+1. Stop Orbit and [back up your database](USER_GUIDE.md#backup-and-restore).
+2. Update the source. Preserve `.env` and compare it with `.env.example` for new settings.
+3. Run `npm ci` if the Node dependencies changed and `.\.venv\Scripts\python.exe -m pip install -r requirements.txt` for Python dependency changes. Refresh Chromium with `npx playwright install chromium` if Playwright changed.
+4. Run `npm run build` and use the [daily launcher](../README.md#daily-startup).
+
+## Hosting considerations
+
+Pushing to GitHub shares source code. The working application needs a Next.js server, a persistent FastAPI process and a database. A static GitHub Pages site cannot run the backend.
+
+For an external deployment, provision PostgreSQL, use HTTPS, set `SECURE_COOKIE=1`, restrict `ORIGINS` and disable registration after provisioning. Keep `ORBIT_LOCAL_APPLY=0`. Set `API_ORIGIN` before building. Use one scheduler instance and include DejaVu fonts and any optional model files on the server. Review upload limits, access controls and backup protection before storing personal data. The Chrome helper is designed for local Orbit origins. No hosted infrastructure is included.

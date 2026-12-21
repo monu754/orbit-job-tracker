@@ -1,0 +1,14 @@
+fastapi>=0.119,<1
+uvicorn>=0.23,<1
+python-multipart>=0.0.20
+sqlalchemy>=2.0.45,<3
+psycopg[binary]>=3.3,<4
+pypdf>=6,<9
+defusedxml>=0.7
+reportlab>=4.4,<6
+beautifulsoup4>=4.13,<5
+httpx>=0.28,<1
+argon2-cffi>=25
+python-dotenv>=1
+onnxruntime>=1.23
+tokenizers>=0.22,<0.23

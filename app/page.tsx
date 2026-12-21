@@ -1,0 +1,815 @@
+"use client";
+import { useEffect, useState, useRef } from "react";
+import {
+  LayoutDashboard,
+  Archive,
+  Compass,
+  Handshake,
+  PanelsTopLeft,
+  CalendarDays,
+  ChartNoAxesCombined,
+  Files,
+  Sparkles,
+  Settings,
+  LogOut,
+  Search,
+  Bell,
+  Moon,
+  Sun,
+  ChevronsUpDown,
+  Menu,
+  X,
+  ChevronRight,
+  Orbit,
+  ArrowRight,
+  LoaderCircle,
+  History,
+  PanelLeft,
+  Check,
+  Plus,
+  ArrowUpRight,
+  CalendarClock,
+} from "lucide-react";
+import {
+  verified,
+  expired,
+  api,
+  Data,
+  Store,
+  Job,
+  agenda,
+  fmt,
+  day,
+  offset,
+  rank,
+  stats,
+  labels,
+  download,
+  useApp,
+} from "./lib";
+import { Jobs, JobPanel, Rows, Pipeline, Assistant, ExpiredJobs } from "./jobs";
+import { Analytics, Calendar, Resumes, Week, Activity } from "./workspace";
+
+const nav = [
+  ["Overview", LayoutDashboard],
+  ["Technical jobs", Compass],
+  ["Sales jobs", Handshake],
+  ["Applications", PanelsTopLeft],
+  ["Expired", Archive],
+  ["Calendar", CalendarDays],
+  ["Analytics", ChartNoAxesCombined],
+  ["My resumes", Files],
+  ["AI assistant", Sparkles],
+  ["Activity", History],
+  ["Settings", Settings],
+] as const;
+function Brand() {
+  return (
+    <div className="brand">
+      <Orbit size={31} strokeWidth={2.2} />
+      Orbit
+    </div>
+  );
+}
+function Login({
+  login,
+  busy,
+}: {
+  login: (mode: string, body: unknown) => void;
+  busy: boolean;
+}) {
+  const [reg, set] = useState(false);
+  return (
+    <main className="login">
+      <div className="authSide">
+        <Brand />
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            login(
+              reg ? "register" : "login",
+              Object.fromEntries(new FormData(e.currentTarget)),
+            );
+          }}
+        >
+          <h1>{reg ? "Create your account" : "Welcome back"}</h1>
+          <p>
+            {reg
+              ? "Get started with your personal workspace."
+              : "Sign in to your job search workspace."}
+          </p>
+          <label>
+            Email address
+            <input
+              name="email"
+              type="email"
+              autoComplete="email"
+              placeholder="you@example.com"
+              required
+            />
+          </label>
+          <label>
+            Password
+            <input
+              name="password"
+              type="password"
+              minLength={10}
+              placeholder="At least 10 characters"
+              autoComplete={reg ? "new-password" : "current-password"}
+              required
+            />
+          </label>
+          <button disabled={busy} className="primary">
+            {reg ? "Create account" : "Sign in"} <ArrowRight />
+          </button>
+          <center>
+            {reg ? "Already have an account?" : "New to Orbit?"}{" "}
+            <button type="button" className="link" onClick={() => set(!reg)}>
+              {reg ? "Sign in" : "Create account"}
+            </button>
+          </center>
+        </form>
+      </div>
+      <div className="authArt">
+        <div>
+          <Sparkles />
+          <h1>
+            Find your next
+            <br />
+            opportunity.
+          </h1>
+          <p>
+            Job discovery, tailored resumes and application tracking in one
+            place.
+          </p>
+        </div>
+      </div>
+    </main>
+  );
+}
+function Overview() {
+  const { d, go, open, modal } = useApp();
+  const [sales, setSales] = useState(false);
+  const destination = sales ? "Sales jobs" : "Technical jobs";
+  const name = d.profile.name?.split(" ")[0],
+    values = stats(d);
+  const picks = d.jobs
+    .filter(
+      (j) =>
+        j.status === "Discovered" &&
+        verified(j) &&
+        !j.match.risk &&
+        j.sales === sales &&
+        !j.match.warnings.some((w) => /graduation/.test(w)) &&
+        j.match.years <= 1,
+    )
+    .sort((a, b) => rank(b) - rank(a));
+  const next = agenda(d).filter(
+    (a) => a.date >= day() || a.kind === "Follow-up",
+  );
+  return (
+    <>
+      <section className="hero">
+        <div className="eyebrow">
+          <CalendarDays size={15} />
+          {new Date().toLocaleDateString("en-US", {
+            weekday: "long",
+            month: "long",
+            day: "numeric",
+            year: "numeric",
+          })}
+        </div>
+        <h1>
+          {name ? "Welcome back, " + name : "Welcome to Orbit"}
+          <span>.</span>
+        </h1>
+        <p>
+          {!name ? (
+            "Upload your resume to start matching with jobs."
+          ) : picks.length ? (
+            <>
+              {picks.length} {sales ? "sales" : "technical"} roles to explore
+              based on your profile and preferences.
+            </>
+          ) : (
+            "Your job search at a glance."
+          )}
+        </p>
+        <div className="row">
+          <button className="primary" onClick={() => open({}, true)}>
+            <Plus />
+            Add application
+          </button>
+          <button
+            className="white"
+            onClick={() => go(name ? destination : "My resumes")}
+          >
+            {name ? destination : "Add resume"}
+            <ArrowUpRight />
+          </button>
+        </div>
+      </section>
+      <div className="sectionTitle">
+        <h2>Search overview</h2>
+        <button className="link" onClick={() => go("Analytics")}>
+          View analytics <ChevronRight />
+        </button>
+      </div>
+      <div className="stats">
+        {[0, 1, 4, 7].map((i, k) => {
+          const Icon = [
+            Compass,
+            PanelsTopLeft,
+            CalendarClock,
+            ChartNoAxesCombined,
+          ][k];
+          return (
+            <button
+              className="panel metric"
+              key={i}
+              onClick={() =>
+                go([destination, "Applications", "Calendar", "Analytics"][k])
+              }
+            >
+              <i className={"tone t" + k}>
+                <Icon />
+              </i>
+              <div>
+                <small>{labels[i]}</small>
+                <strong>{values[i]}</strong>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+      <div className="cols home">
+        <section className="panel">
+          <div className="panelTitle">
+            <h2>
+              <Sparkles className="accent" />
+              Top job matches
+            </h2>
+            <button className="link" onClick={() => go(destination)}>
+              View all <ArrowRight />
+            </button>
+          </div>
+          <div className="tabs matchTabs">
+            {["Technical", "Sales"].map((label, i) => (
+              <button
+                key={label}
+                aria-pressed={sales === !!i}
+                className={sales === !!i ? "selected" : ""}
+                onClick={() => setSales(!!i)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {picks.length ? (
+            <Rows jobs={picks.slice(0, 7)} />
+          ) : (
+            <div className="empty">
+              <Compass />
+              No new early-career matches in this section.
+              <button className="link" onClick={() => go(destination)}>
+                Explore
+              </button>
+            </div>
+          )}
+        </section>
+        <div className="stack">
+          <section className="panel">
+            <div className="panelTitle">
+              <h2>Upcoming</h2>
+              <button
+                className="icon"
+                aria-label="Open calendar"
+                onClick={() => go("Calendar")}
+              >
+                <CalendarDays />
+              </button>
+            </div>
+            <Week />
+            {next.length ? (
+              next.slice(0, 3).map((a) => (
+                <button
+                  key={a.j.id + a.kind}
+                  className="event"
+                  onClick={() => open(a.j)}
+                >
+                  {fmt(a.date)} · {a.kind} · {a.j.company}
+                </button>
+              ))
+            ) : (
+              <div className="quiet">No upcoming events</div>
+            )}
+          </section>
+          <section className="panel">
+            <div className="panelTitle">
+              <h2>Recent activity</h2>
+              <button className="link" onClick={() => go("Activity")}>
+                View all <ArrowRight />
+              </button>
+            </div>
+            <Activity max={3} />
+          </section>
+        </div>
+      </div>
+    </>
+  );
+}
+function SettingsPage() {
+  const { d, run, reload } = useApp();
+  return (
+    <div className="cols">
+      <div className="stack">
+        <section className="panel pad">
+          <h2>Job discovery</h2>
+          <p>
+            {d.last
+              ? "Last checked " + new Date(d.last * 1000).toLocaleString()
+              : "No scan yet"}
+          </p>
+          <button
+            className="outline"
+            onClick={() =>
+              run(async () => {
+                await api("auto", {});
+                await reload();
+              })
+            }
+          >
+            {d.auto ? (
+              <>
+                <Check />
+                Auto-discovery on
+              </>
+            ) : (
+              "Enable auto-discovery"
+            )}
+          </button>
+          <p>
+            Scans employer feeds every six hours while the API is running.
+            Prioritizes Bengaluru, Hyderabad, Pune, Mumbai and Gurgaon, then
+            other India locations.
+          </p>
+          <h3>Match engine</h3>
+          <p>
+            {d.semantic
+              ? "MiniLM · on-device semantic matching"
+              : "Keyword scoring · model unavailable"}{" "}
+            · {d.cloud ? "Cloud drafting configured" : "Local drafting"}
+          </p>
+        </section>
+        <section className="panel pad">
+          <h2>Export workspace</h2>
+          <p>
+            Download your listings as CSV or back up profile, jobs, version
+            metadata and activity as JSON. The ZIP also includes all resume
+            files.
+          </p>
+          <div className="row wrap">
+            <button className="outline" onClick={() => download(d, true)}>
+              Export CSV
+            </button>
+            <button className="outline" onClick={() => download(d, false)}>
+              Back up JSON
+            </button>
+            <a className="outline" href="/api/backup">
+              Full ZIP
+            </a>
+          </div>
+        </section>
+      </div>
+      <form
+        className="panel pad stack"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const f = e.currentTarget;
+          run(async () => {
+            await api("auth/change", {
+              email: d.email,
+              ...Object.fromEntries(new FormData(f)),
+            });
+            f.reset();
+          }, "Password updated");
+        }}
+      >
+        <h2>Account</h2>
+        {d.email}
+        <label>
+          Current password
+          <input type="password" name="password" required />
+        </label>
+        <label>
+          New password
+          <input type="password" minLength={10} name="newPassword" required />
+        </label>
+        <button className="primary">Update password</button>
+      </form>
+    </div>
+  );
+}
+export default function Page() {
+  const [d, setD] = useState<Data | null>(),
+    [page, setPage] = useState("Overview"),
+    [mode, modal] = useState(""),
+    [sel, setSel] = useState<Partial<Job>>({}),
+    [msg, toast] = useState(""),
+    [busy, setBusy] = useState(false),
+    [dark, setDark] = useState(false),
+    [menu, setMenu] = useState(false),
+    [query, setQuery] = useState(""),
+    [collapsed, collapse] = useState(false);
+  const dlg = useRef<HTMLDialogElement>(null);
+  async function reload() {
+    try {
+      setD(await api("state"));
+    } catch (e) {
+      setD(null);
+      if ((e as Error).message !== "Sign in to continue") throw e;
+    }
+  }
+  async function run(fn: () => Promise<void>, msg?: string) {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await fn();
+      if (msg) toast(msg);
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  useEffect(() => {
+    setDark(localStorage.theme === "dark");
+    reload().catch((e) => toast(e.message));
+    const key = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === "k") {
+        e.preventDefault();
+        modal("Search");
+      }
+    };
+    document.addEventListener("keydown", key);
+    return () => document.removeEventListener("keydown", key);
+  }, []);
+  useEffect(() => {
+    if (msg) {
+      const t = setTimeout(() => toast(""), 4500);
+      return () => clearTimeout(t);
+    }
+  }, [msg]);
+  useEffect(() => {
+    if (!d) return;
+    const t = setInterval(
+      () => {
+        if (!document.hidden && !busy) reload().catch(() => {});
+      },
+      d.scanning ? 2500 : 60000,
+    );
+    return () => clearInterval(t);
+  }, [d, busy]);
+  useEffect(() => {
+    if (mode) {
+      dlg.current?.showModal();
+      dlg.current?.scrollTo(0, 0);
+    } else dlg.current?.close();
+  }, [mode]);
+  function go(s: string) {
+    setPage(s);
+    setMenu(false);
+    modal("");
+    window.scrollTo(0, 0);
+  }
+  function open(j: Partial<Job>, edit = false) {
+    setSel(j);
+    modal(edit ? "Edit" : "Job");
+  }
+  async function save(j: Partial<Job>) {
+    const id = await api("jobs/" + (j.id || 0), j);
+    await reload();
+    return id;
+  }
+  function scan() {
+    run(async () => {
+      await api("scan", {});
+      setD((v) => (v ? { ...v, scanning: true } : v));
+    }, "Checking employer feeds…");
+  }
+  const notices = d
+    ? agenda(d).filter(
+        (a) =>
+          a.date.slice(0, 10) <= offset(7) &&
+          (a.date >= day() || a.kind === "Follow-up"),
+      )
+    : [];
+  const alert = msg ? (
+    <div className="toast" role="status">
+      {msg}
+    </div>
+  ) : null;
+  const loading = busy ? (
+    <div className="loading">
+      <LoaderCircle className="spin" />
+      Working…
+    </div>
+  ) : null;
+  if (!d)
+    return (
+      <div className={dark ? "dark" : ""}>
+        {d === undefined ? (
+          <div className="empty">
+            <LoaderCircle className="spin" />
+          </div>
+        ) : (
+          <Login
+            busy={busy}
+            login={(m, b) =>
+              run(async () => {
+                await api("auth/" + m, b);
+                await reload();
+                go("Overview");
+              })
+            }
+          />
+        )}
+        {alert}
+        {loading}
+      </div>
+    );
+  const job = d.jobs.find((j) => j.id === sel.id) ?? sel;
+  return (
+    <Store.Provider
+      value={{ d, go, open, modal, run, reload, busy, toast, save, scan }}
+    >
+      <div
+        className={
+          "shell " + (dark ? "dark " : "") + (collapsed ? "compact" : "")
+        }
+      >
+        {menu && (
+          <button
+            aria-label="Close menu"
+            className="shade"
+            onClick={() => setMenu(false)}
+          />
+        )}
+        <aside className={menu ? "show" : ""}>
+          <Brand />
+          {nav.map(([s, Icon], i) => (
+            <div key={s}>
+              {["Overview", "My resumes", "Activity"].includes(s) && (
+                <small>
+                  {s === "Overview"
+                    ? "Workspace"
+                    : s === "My resumes"
+                      ? "Tools"
+                      : "Account"}
+                </small>
+              )}
+              <button
+                className={page === s ? "active" : ""}
+                title={s}
+                onClick={() => go(s)}
+              >
+                <Icon />
+                <span>{s}</span>
+                {i === 1 && (
+                  <b>
+                    {
+                      d.jobs.filter(
+                        (j) =>
+                          !j.sales && verified(j) && j.status === "Discovered",
+                      ).length
+                    }
+                  </b>
+                )}
+                {s === "Sales jobs" && (
+                  <b>
+                    {
+                      d.jobs.filter(
+                        (j) =>
+                          j.sales && verified(j) && j.status === "Discovered",
+                      ).length
+                    }
+                  </b>
+                )}
+                {s === "Expired" && <b>{d.jobs.filter(expired).length}</b>}
+                {s === "AI assistant" && <span className="ai">AI</span>}
+              </button>
+            </div>
+          ))}
+          <div className="bottom">
+            <button
+              onClick={() =>
+                run(async () => {
+                  await api("logout", {});
+                  setD(null);
+                  setMenu(false);
+                  setSel({});
+                  setQuery("");
+                })
+              }
+            >
+              <LogOut />
+              <span>Sign out</span>
+            </button>
+            <button className="account" onClick={() => go("My resumes")}>
+              <i className="avatar">
+                {(d.profile.name || d.email)
+                  .split(" ")
+                  .map((s) => s[0])
+                  .join("")
+                  .toUpperCase()
+                  .slice(0, 2)}
+              </i>
+              <span>
+                {d.profile.name || "My profile"}
+                <em>
+                  {d.profile.year
+                    ? "Class of " + d.profile.year
+                    : "Edit profile"}
+                </em>
+              </span>
+              <ChevronsUpDown />
+            </button>
+          </div>
+        </aside>
+        <div className="content">
+          <header>
+            <button
+              className="mobile icon"
+              aria-label="Menu"
+              onClick={() => setMenu(true)}
+            >
+              <Menu />
+            </button>
+            <button
+              className="desktop icon"
+              aria-label="Toggle sidebar"
+              onClick={() => collapse(!collapsed)}
+            >
+              <PanelLeft />
+            </button>
+            <div className="crumb">
+              Workspace <ChevronRight />
+            </div>
+            <b>{page}</b>
+            <button className="search" onClick={() => modal("Search")}>
+              <Search />
+              <span>Search anything...</span>
+              <kbd>Ctrl K</kbd>
+            </button>
+            <button
+              className="icon"
+              aria-label="Switch theme"
+              onClick={() => {
+                localStorage.theme = dark ? "light" : "dark";
+                setDark(!dark);
+              }}
+            >
+              {dark ? <Sun /> : <Moon />}
+            </button>
+            <button
+              className="icon bell"
+              aria-label="Notifications"
+              onClick={() => modal("Notifications")}
+            >
+              <Bell />
+              {!!notices.length && <i />}
+            </button>
+            <button className="assistantBtn" onClick={() => go("AI assistant")}>
+              <Sparkles />
+              Ask AI
+            </button>
+          </header>
+          <main key={page}>
+            {page !== "Overview" && (
+              <div className="heading">
+                <h1>{page}</h1>
+                {["Technical jobs", "Applications", "Sales jobs"].includes(
+                  page,
+                ) && (
+                  <button className="primary" onClick={() => open({}, true)}>
+                    <Plus />
+                    Add application
+                  </button>
+                )}
+              </div>
+            )}
+            {page === "Overview" ? (
+              <Overview />
+            ) : page === "Technical jobs" ? (
+              <Jobs />
+            ) : page === "Sales jobs" ? (
+              <Jobs sales />
+            ) : page === "Applications" ? (
+              <Pipeline />
+            ) : page === "Expired" ? (
+              <ExpiredJobs />
+            ) : page === "Analytics" ? (
+              <Analytics />
+            ) : page === "Calendar" ? (
+              <Calendar />
+            ) : page === "My resumes" ? (
+              <Resumes />
+            ) : page === "Activity" ? (
+              <div className="panel">
+                <Activity />
+              </div>
+            ) : page === "Settings" ? (
+              <SettingsPage />
+            ) : (
+              <Assistant />
+            )}
+          </main>
+        </div>
+        <dialog
+          ref={dlg}
+          onCancel={() => modal("")}
+          onClick={(e) => {
+            if (e.target === dlg.current) modal("");
+          }}
+        >
+          <div className="dialogBody">
+            <div className="panelTitle">
+              <h2>
+                {mode === "Edit"
+                  ? sel.id
+                    ? "Edit application"
+                    : "Add application"
+                  : mode === "Job"
+                    ? "Job details"
+                    : mode}
+              </h2>
+              <button
+                className="icon"
+                aria-label="Close"
+                onClick={() => modal("")}
+              >
+                <X />
+              </button>
+            </div>
+            {mode === "Search" ? (
+              <>
+                <input
+                  autoFocus
+                  placeholder="Search by job, company, skill, notes or source"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                />
+                <Rows
+                  jobs={d.jobs
+                    .filter(verified)
+                    .filter((j) =>
+                      [
+                        j.title,
+                        j.company,
+                        j.location,
+                        j.description,
+                        j.notes,
+                        j.source,
+                        j.status,
+                      ]
+                        .join(" ")
+                        .toLowerCase()
+                        .includes(query.toLowerCase()),
+                    )}
+                />
+              </>
+            ) : mode === "Notifications" ? (
+              <>
+                {notices.map((a) => (
+                  <button
+                    className="event"
+                    key={a.kind + a.j.id}
+                    onClick={() => open(a.j)}
+                  >
+                    {fmt(a.date)} · {a.kind} · {a.j.company}
+                  </button>
+                ))}
+                {!notices.length && (
+                  <p>You’re all caught up for the next 7 days.</p>
+                )}
+                <Activity max={4} />
+              </>
+            ) : (
+              mode && (
+                <JobPanel
+                  key={mode + job.id}
+                  job={job}
+                  edit={mode === "Edit"}
+                />
+              )
+            )}
+            {mode && alert}
+            {mode && loading}
+          </div>
+        </dialog>
+        {!mode && alert}
+        {!mode && loading}
+      </div>
+    </Store.Provider>
+  );
+}
