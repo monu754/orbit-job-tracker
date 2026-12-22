@@ -6,10 +6,7 @@
 !tsconfig.json
 !next.config.mjs
 !app/
-app/**
-!app/*.tsx
-!app/*.ts
-!app/*.css
+!app/**
 !public/
 public/**
 !public/horizon.svg

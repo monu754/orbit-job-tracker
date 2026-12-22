@@ -6,7 +6,10 @@ COPY tsconfig.json next.config.mjs postcss.config.mjs ./
 COPY app/ app/
 COPY public/ public/
 ENV NEXT_TELEMETRY_DISABLED=1 NEXT_PUBLIC_ORBIT_HOSTED=1
-RUN npm run build
+RUN npm run build && \
+    for route in profile resumes autofill technical-jobs sales-jobs applications applied-jobs expired calendar analytics activity settings job; do \
+      test -f "out/${route}/index.html" && test -f "out/${route}/index.txt" || exit 1; \
+    done
 
 FROM python:3.13-slim-bookworm
 WORKDIR /srv/orbit
