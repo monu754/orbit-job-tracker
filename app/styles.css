@@ -1071,12 +1071,21 @@ select:focus {
   border-radius: 14px;
   padding: 13px;
   background: color-mix(in srgb, var(--line) 35%, transparent);
+  max-height: min(72vh, 760px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
 }
 .board section > h3 {
   display: flex;
   align-items: center;
   gap: 8px;
   margin-bottom: 15px;
+  position: sticky;
+  top: -13px;
+  z-index: 1;
+  padding: 10px 0;
+  background: var(--panel);
 }
 .board .tone {
   width: 12px;

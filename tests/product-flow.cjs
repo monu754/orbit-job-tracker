@@ -174,6 +174,15 @@ const server = spawn(process.env.ORBIT_TEST_PYTHON || 'python', ['-m', 'tests.ho
     await page.getByText('Showing 13–16 of 16').first().waitFor();
     await page.getByLabel('Application stage').selectOption('Interview');
     await page.getByRole('button', { name: 'Clear selection' }).click();
+    await page.getByPlaceholder('Search jobs or companies').fill('Applied role 15');
+    await page.getByText('Applied role 15', { exact: true }).click();
+    await page.waitForURL(/\/job\/?\?job=/);
+    await page.goBack();
+    await page.waitForURL(/\/applied-jobs\//);
+    await page.waitForFunction(() => document.querySelector('input[placeholder="Search jobs or companies"]')?.value === 'Applied role 15');
+    assert.equal(await page.getByPlaceholder('Search jobs or companies').inputValue(), 'Applied role 15');
+    await page.getByText('Applied role 15', { exact: true }).waitFor();
+    await page.getByPlaceholder('Search jobs or companies').fill('');
     await page.goto(origin + '/applications/');
     await page.getByRole('button', { name: /Show more/ }).first().waitFor();
     await page.getByRole('button', { name: /Show more/ }).first().click();

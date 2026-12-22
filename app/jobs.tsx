@@ -278,16 +278,38 @@ function BoardSearch({ sales }: { sales: boolean }) {
 function Filters({
   jobs,
   applied = false,
+  filterKey = "jobs",
 }: {
   jobs: Job[];
   applied?: boolean;
+  filterKey?: string;
 }) {
   const { d } = useApp();
   const [f, set] = useState<Record<string, string>>({}),
     [show, toggle] = useState(false),
     [cities, setCities] = useState<string[]>([]),
-    [page, setPage] = useState(1);
+    [page, setPage] = useState(1),
+    [restored, setRestored] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    try {
+      const saved = sessionStorage.getItem("orbit-filters-" + filterKey);
+      if (saved) {
+        const value = JSON.parse(saved);
+        if (value && typeof value === "object") {
+          set(value.filters && typeof value.filters === "object" ? value.filters : {});
+          setCities(Array.isArray(value.cities) ? value.cities.filter((x: unknown) => typeof x === "string") : []);
+          setPage(Number.isInteger(value.page) && value.page > 0 ? value.page : 1);
+          toggle(value.show === true);
+        }
+      }
+    } catch { /* Ignore invalid old browser state. */ }
+    setRestored(true);
+  }, [filterKey]);
+  useEffect(() => {
+    if (!restored) return;
+    sessionStorage.setItem("orbit-filters-" + filterKey, JSON.stringify({ filters: f, cities, page, show }));
+  }, [restored, filterKey, f, cities, page, show]);
   const clear = () => { set({}); setCities([]); setPage(1); };
   const field = (k: string) => ({
     value: f[k] || "",
@@ -485,6 +507,21 @@ export function AppliedJobs() {
   const { d, go } = useApp();
   const [category, setCategory] = useState("all");
   const [stage, setStage] = useState("all");
+  const [restored, setRestored] = useState(false);
+  useEffect(() => {
+    try {
+      const saved = sessionStorage.getItem("orbit-applied-selection");
+      if (saved) {
+        const value = JSON.parse(saved);
+        if (["all", "technical", "sales"].includes(value.category)) setCategory(value.category);
+        if (typeof value.stage === "string") setStage(value.stage);
+      }
+    } catch { /* Ignore invalid old browser state. */ }
+    setRestored(true);
+  }, []);
+  useEffect(() => {
+    if (restored) sessionStorage.setItem("orbit-applied-selection", JSON.stringify({ category, stage }));
+  }, [restored, category, stage]);
   const all = d.jobs.filter(submitted);
   const jobs = all.filter(
     (j) => (category === "all" || j.sales === (category === "sales"))
@@ -521,7 +558,7 @@ export function AppliedJobs() {
         a role as Applied after you submit it on the employer site.
       </p>
       {jobs.length ? (
-        <Filters key={category + stage} jobs={jobs} applied />
+        <Filters key={category + stage} filterKey={"applied-" + category + "-" + stage} jobs={jobs} applied />
       ) : (
         <div className="panel empty resultEmpty">
           <BriefcaseBusiness />
