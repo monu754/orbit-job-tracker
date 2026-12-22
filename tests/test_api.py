@@ -325,6 +325,28 @@ class TestWorkspace(unittest.TestCase):
                 "Unverified",
             )
 
+    def test_letter_resume_layout(self):
+        from pypdf import PdfReader
+
+        source = dict(profile, summary="Student building accessible software.",
+                      linkedin="https://linkedin.com/in/example", github="https://github.com/example",
+                      portfolio="https://example.org", phone="+91 8000011111",
+                      _skillGroups="Languages: Python, SQL", achievements="• Hackathon: Finalist.")
+        plan, _ = build_plan(source, job)
+        data = pdf_bytes(source, job, plan)
+        pdf = PdfReader(io.BytesIO(data))
+        self.assertEqual(len(pdf.pages), 1)
+        page = pdf.pages[0]
+        self.assertEqual((page.mediabox.width, page.mediabox.height), (612, 792))
+        self.assertEqual(len(page["/Annots"]), 4)
+        text = page.extract_text()
+        headings = ["TEST PERSON", "PROFESSIONAL SUMMARY", "EDUCATION", "EXPERIENCE",
+                    "PROJECTS", "SKILLS", "Languages:", "LEADERSHIP & ACHIEVEMENTS"]
+        offsets = [text.index(h) for h in headings]
+        self.assertEqual(offsets, sorted(offsets))
+        for item in (job["title"], job["company"], "Application for", "Kubernetes"):
+            self.assertNotIn(item, text + str(pdf.metadata))
+
     def test_tailor_by_description(self):
         p = dict(
             profile,
@@ -460,6 +482,11 @@ class TestWorkspace(unittest.TestCase):
                 "generated.pdf", c.get("/api/resumes/" + str(pdf["id"])).content
             )
             self.assertIn("50 participants", body)
+            self.assertEqual(pdf["name"], profile["name"] + " - Resume.pdf")
+            preview = c.get(f"/api/resumes/{pdf['id']}?preview=true")
+            original = c.get(f"/api/resumes/{source}?preview=true")
+            self.assertTrue(preview.headers["Content-Disposition"].startswith("inline;"))
+            self.assertTrue(original.headers["Content-Disposition"].startswith("attachment;"))
             self.assertNotIn("Python", body)
             self.assertNotIn("Salesforce", body)
             self.assertIn(profile["email"], body)

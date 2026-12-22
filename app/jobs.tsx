@@ -136,15 +136,86 @@ export function Rows({ jobs }: { jobs: Job[] }) {
     </div>
   );
 }
-const sources = [
-  "LinkedIn",
-  "Naukri",
-  "Indeed",
-  "Wellfound",
-  "Internshala",
-  "Cutshort",
-  "Foundit",
-];
+function BoardSearch({ sales }: { sales: boolean }) {
+  const [query, setQuery] = useState(
+    sales ? "Sales development representative" : "Software engineer intern",
+  );
+  const [message, setMessage] = useState("");
+  const q = query.trim(),
+    term = encodeURIComponent(q);
+  const slug = encodeURIComponent(q.toLowerCase().replace(/\s+/g, "-"));
+  const boards = [
+    [
+      "HiringCafe",
+      "hiring.cafe/?searchState=" +
+        encodeURIComponent(JSON.stringify({ jobTitleQuery: q })),
+    ],
+    ["Glassdoor", "www.glassdoor.co.in/Job/jobs.htm?sc.keyword=" + term],
+    [
+      "LinkedIn",
+      "www.linkedin.com/jobs/search/?location=India&keywords=" + term,
+    ],
+    ["Indeed", "in.indeed.com/jobs?q=" + term],
+    ["Naukri", "www.naukri.com/" + slug + "-jobs"],
+    ["Foundit", "www.foundit.in/search/" + slug + "-jobs"],
+  ];
+  const browse = [
+    ["Wellfound", "wellfound.com/location/india"],
+    ["Internshala", "internshala.com/internships/"],
+    ["Cutshort", "cutshort.io/jobs"],
+    ["YC Startups", "www.ycombinator.com/jobs"],
+  ];
+  function board([name, path]: string[]) {
+    return (
+      <a key={name} href={"https://" + path} target="_blank" rel="noreferrer">
+        {name}
+        <ArrowUpRight />
+      </a>
+    );
+  }
+  return (
+    <section className="panel pad boards">
+      <h2>Search other job boards</h2>
+      <p>
+        Open a search in a new tab. Check the employer’s posting, then use
+        Import URL to save it.
+      </p>
+      <div className="queryBox">
+        <Search />
+        <input
+          aria-label="Board keywords"
+          maxLength={160}
+          value={query}
+          placeholder="Job title or keywords"
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setMessage("");
+          }}
+        />
+        <button
+          className="link"
+          disabled={!q}
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(q);
+              setMessage("Copied");
+            } catch {
+              setMessage("Retry");
+            }
+          }}
+        >
+          <Copy />
+          {message || "Copy"}
+        </button>
+      </div>
+      {q && <div className="boardLinks">{boards.map(board)}</div>}
+      <div className="browseLinks">
+        <small>Search on site</small>
+        {browse.map(board)}
+      </div>
+    </section>
+  );
+}
 function Filters({ jobs }: { jobs: Job[] }) {
   const [f, set] = useState<Record<string, string>>({}),
     [show, toggle] = useState(false);
@@ -243,24 +314,8 @@ function Filters({ jobs }: { jobs: Job[] }) {
   );
 }
 export function Jobs({ sales = false }: { sales?: boolean }) {
-  const { d, scan, open, go } = useApp(),
-    [q, set] = useState(
-      sales
-        ? "Sales development representative Bengaluru"
-        : "Software engineer intern Bengaluru",
-    );
+  const { d, scan, open, go } = useApp();
   const jobs = d.jobs.filter((j) => j.sales === sales && verified(j));
-  const term = encodeURIComponent(q),
-    slug = encodeURIComponent(q.toLowerCase().replaceAll(" ", "-"));
-  const links = [
-    "www.linkedin.com/jobs/search/?keywords=" + term,
-    "www.naukri.com/" + slug + "-jobs",
-    "in.indeed.com/jobs?q=" + term,
-    "wellfound.com/jobs",
-    "internshala.com/internships/",
-    "cutshort.io/jobs",
-    "www.foundit.in/search/" + slug + "-jobs",
-  ];
   return (
     <div className="stack">
       <div className="row wrap">
@@ -294,32 +349,7 @@ export function Jobs({ sales = false }: { sales?: boolean }) {
             : ""}
         </button>
       </small>
-      <details className="panel pad">
-        <summary>Search other job boards</summary>
-        <p>
-          Open the board, then import its job URL and paste the description.
-          Some sites require a manual search.
-        </p>
-        <input
-          aria-label="Board keywords"
-          value={q}
-          onChange={(e) => set(e.target.value)}
-        />
-        <div className="row wrap">
-          {sources.map((s, i) => (
-            <a
-              key={s}
-              className="link"
-              href={"https://" + links[i]}
-              target="_blank"
-              rel="noreferrer"
-            >
-              {s}
-              <ArrowUpRight />
-            </a>
-          ))}
-        </div>
-      </details>
+      <BoardSearch key={sales ? "sales" : "tech"} sales={sales} />
       {sales && (
         <p>
           Sales development, account executives, business development, technical
@@ -905,7 +935,18 @@ export function JobPanel({ job, edit }: { job: Partial<Job>; edit: boolean }) {
         ) : tailored ? (
           <div className="resumeNote">
             <div className="row wrap">
-              <strong>{tailored.highlights.track} resume ready</strong>
+              <strong>
+                {tailored.highlights.track} resume ready · PDF #{tailored.id}
+              </strong>
+              <a
+                className="link"
+                target="_blank"
+                rel="noreferrer"
+                href={"/api/resumes/" + tailored.id + "?preview=true"}
+              >
+                <ArrowUpRight />
+                Preview PDF
+              </a>
               <a className="link" href={"/api/resumes/" + tailored.id}>
                 <FileText />
                 Download tailored PDF
@@ -954,8 +995,7 @@ export function JobPanel({ job, edit }: { job: Partial<Job>; edit: boolean }) {
                 )
                 .map((r) => (
                   <option key={r.id} value={r.id}>
-                    {r.id === j.resume ? "Recorded · " : ""}
-                    {r.name}
+                    {r.id === j.resume ? "Recorded · " : ""}#{r.id} · {r.name}
                   </option>
                 ))}
             </select>
@@ -1007,7 +1047,7 @@ export function JobPanel({ job, edit }: { job: Partial<Job>; edit: boolean }) {
                   filling. Review the result before submitting.
                 </p>
                 <a className="link" href="/api/extension" download>
-                  Download Orbit for Chrome · v4
+                  Download Orbit for Chrome · v4.1
                 </a>
                 <small>
                   On desktop, disable older versions, extract the ZIP and use

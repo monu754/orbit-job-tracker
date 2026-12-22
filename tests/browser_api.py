@@ -45,9 +45,10 @@ def launch(url, fields, resume, *args):
         and fields["currentEmployer"] == "Example Labs"
     )
     assert "rubrikHistory" not in fields and "rubrikOnsite2027" not in fields
-    assert url.endswith("/123#app") and resume.name.startswith("Sales - Mock")
+    assert url.endswith("/123#app") and resume.name == "Test Person - Resume.pdf"
     text = extract("draft.pdf", resume.data)
-    assert "Sales Development Representative" in text and "Test Person" in text
+    assert "TEST PERSON" in text
+    assert "Sales Development Representative" not in text and "Mock" not in text
     assert "Customer outreach" not in text
     assert "32 participants" in text and "Python web service" not in text
     return dict(started=True, pending=True)

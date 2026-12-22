@@ -76,6 +76,14 @@ After setup, run **one** command from the project root.
 
 The launcher starts both servers, opens the browser and stops both when you press **Ctrl+C** in its terminal. If Orbit is already running, reopen [the existing workspace](http://127.0.0.1:3000). Rebuild with `npm run build` after frontend changes or a change to `API_ORIGIN`. See [updating an installation](docs/DEVELOPMENT.md#updating-an-installation) for dependency changes.
 
+## Search, tailor and review
+
+1. Choose **Technical jobs** or **Sales jobs**. **Refresh feeds** checks employer listings through Greenhouse and Lever. **Search other job boards** opens searches on HiringCafe, Glassdoor, LinkedIn, Indeed, Naukri and Foundit. Use **Copy** to take the keywords to Wellfound, Internshala, Cutshort or YC Startups. Some sites require sign-in or a manual search. Check the posting and use **Import URL** to bring it into Orbit. External results stay separate from the verified feed.
+2. Open a saved job with a description. Orbit ranks your existing evidence against the description. **Preview PDF** opens a private, single-column US Letter resume with a centered header, two contact columns, ruled headings, numbered projects and grouped skills. The filename and document omit the destination role and employer. Longer resumes can use additional pages. Check the suggested changes and use **Download tailored PDF** to save the version you reviewed.
+3. In hosted Orbit, **Apply** opens the employer site in a new tab. For optional autofill, [install the Chrome extension](docs/USER_GUIDE.md#hosted-orbit) and keep Orbit signed in. Check the site and account, select the field groups, and optionally choose the same PDF number you saw in Orbit. **Start filling** is the only action that writes to the form. Review any missing answers before submitting.
+
+Use the eye button next to any password field to check the value. Each field starts masked and toggles independently.
+
 ## Optional features
 
 | Feature | How to enable it |

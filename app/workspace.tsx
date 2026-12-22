@@ -573,8 +573,8 @@ export function Resumes() {
         <section className="panel pad stack">
           <h2>Resume versions</h2>
           <p>
-            Open a job with a description to create a tailored PDF
-            automatically. Review the selected content under Prepare.
+            Open a job to tailor a PDF. Match its version number with the one in
+            the Orbit extension before attaching it.
           </p>
           {d.resumes.map((r) => (
             <a key={r.id} className="version" href={"/api/resumes/" + r.id}>

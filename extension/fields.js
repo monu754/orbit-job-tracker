@@ -24,10 +24,17 @@ const rules = [
   [/^(?:location \(city\)|city|current city|city of residence)$/i, "city"],
   [/^(?:current location|location|city and state)$/i, "location"],
   [
-    /^(?:please select the country where you currently reside\.?|country of residence|current country|country of residence \(current\))$/i,
+    /^(?:please select the country where you currently reside\.?|country of residence|current country|country of residence \(current\)|what is your current country of residence\??)$/i,
     "country",
   ],
-  [/^(country|phone country|country code|dial code)$/i, "dial"],
+  [
+    /^please choose the country in which you are located\.?$/i,
+    "locationCountry",
+  ],
+  [
+    /^(country|phone country|country code|(?:phone |country )?(?:calling|dial|dialing) code|phone country code)$/i,
+    "dial",
+  ],
   [
     /^(school|university|institution|college|school name|college name|university name|school or university|college or university)$/i,
     "school",
@@ -89,6 +96,7 @@ const titles = {
   dial: "Calling code",
   city: "City",
   country: "Residence",
+  locationCountry: "Location country",
   location: "Location",
   school: "School",
   university: "University",
@@ -281,7 +289,10 @@ function inspect(e) {
     max: e.max,
     combo,
     group: groupLabel,
-    phoneGroup: /phone/i.test(groupLabel) || /phone|dial_code/i.test(e.id),
+    phoneGroup:
+      /phone/i.test(groupLabel) ||
+      /phone|dial_code/i.test(e.id) ||
+      !!e.closest('.phone-input, .iti, [class*="phone-input"]'),
     value: e.value || selected?.innerText || "",
     invalid:
       e.getAttribute("aria-invalid") === "true" || e.validity?.valid === false,
@@ -307,7 +318,11 @@ function matches(key, option, wanted, p) {
     v = wanted.toLowerCase().trim().replace(/’/g, "'");
   if (!v) return false;
   if (key === "dial")
-    return /^(?:🇮🇳\s*)?(?:india\s*)?(?:\+91|\(\+91\))$/.test(label);
+    return (
+      /^(?:🇮🇳\s*)?(?:india\s*)?(?:\+91|\(\+91\))$/.test(
+        label.replace(/[\u200e\u200f]/g, ""),
+      ) && v === "+91"
+    );
   if (key === "city" || key === "location")
     return [
       p.city,

@@ -24,7 +24,7 @@ def contains(text, skill):
         return bool(re.search(r"\bGo\b(?!\s+(?:to|for|beyond|ahead|the))", text))
     if skill == "React":
         term += r"(?!\s+native)"
-    return bool(re.search(r"(?<![\w+#])" + term + r"(?![\w+#])", text, re.I))
+    return bool(re.search(r"(?<![\w+#])" + term + r"(?![\w+#])", text, re.IGNORECASE))
 
 
 def extract(filename, data):
@@ -49,6 +49,37 @@ def extract(filename, data):
             if len(layout.split()) >= len(text.split()) * 0.9:
                 text = layout
         text = re.sub(r"[ \t]+", " ", text)
+        # Preserve paired project hyperlinks when the PDF contains only
+        # short link labels in its text layer. Never invent destinations.
+        pairs = list(re.finditer(r"\|\s*GitHub\s*\|\s*Live\b", text, re.IGNORECASE))
+        if pairs:
+            links = []
+            for page in pdf.pages:
+                for ref in page.annotations or []:
+                    obj = ref.get_object()
+                    if not hasattr(obj, "get"):
+                        continue
+                    action = obj.get("/A")
+                    if not action or not hasattr(action.get_object(), "get"):
+                        continue
+                    uri = str(action.get_object().get("/URI", ""))
+                    if (
+                        re.fullmatch(r"https://[^\s<>\"|]+", uri)
+                        and uri.rstrip("/") not in text
+                    ):
+                        links.append(uri)
+            if len(links) == len(pairs) * 2 and all(
+                re.match(r"https://(?:www\.)?github\.com/[^/]+/.+", url, re.IGNORECASE)
+                for url in links[::2]
+            ):
+                for i in reversed(range(len(pairs))):
+                    pair = pairs[i]
+                    text = (
+                        text[: pair.start()]
+                        + "| "
+                        + " | ".join(links[2 * i : 2 * i + 2])
+                        + text[pair.end() :]
+                    )
     else:
         raise ValueError("Unsupported file")
     if len(text.strip()) < 30 or len(text) > 65000:
@@ -64,7 +95,7 @@ def parse(text):
         if re.fullmatch(
             r"(?:(?:professional|work|technical|relevant|academic|personal|leadership (?:&|and)|key|career|core|selected|internship) )?(education|experience|skills|projects|achievements|awards|certifications|summary|interests|publications|objective|languages)\s*:?",
             line,
-            re.I,
+            re.IGNORECASE,
         ):
             key = line.lower().rstrip(":").split()[-1]
             sections.setdefault(key, [])
@@ -72,7 +103,7 @@ def parse(text):
             sections[key].append(line)
 
     def find(pattern, s):
-        m = re.search(pattern, s, re.I)
+        m = re.search(pattern, s, re.IGNORECASE)
         return m[0].strip() if m else ""
 
     header = "\n".join(sections["header"])
@@ -110,13 +141,18 @@ def parse(text):
         year=find(r"20[2-4]\d", profile["education"]),
     )
     skills = []
+    groups = []
     for line in sections.get("skills", []):
+        if ":" in line:
+            groups.append(line.lstrip(" •-"))
         skills += [
             a.strip(" •-")
             for a in re.split("[,;|•]", line.split(":", 1)[-1])
             if a.strip(" •-")
         ]
-    for term in TERMS:
+    # A categorized skills section is deliberate. Keep technologies mentioned
+    # only in project descriptions in those descriptions.
+    for term in () if groups else TERMS:
         if term in (
             "Communication",
             "Go",
@@ -132,6 +168,8 @@ def parse(text):
         ) and not any(contains(s, term) for s in skills):
             skills.append(term)
     profile["skills"] = ", ".join(dict.fromkeys(skills))
+    if groups:
+        profile["_skillGroups"] = "\n".join(groups)
     return profile
 
 
@@ -162,7 +200,7 @@ def render(profile, description):
         c = Canvas(data, pagesize=A4)
         y = height - 32
 
-        def write(text, font, pt, color="#17262b", gap=0):
+        def write(text, font, pt, color="#17262b", gap=0, c=c):
             nonlocal y
             y -= gap
             for line in simpleSplit(text, font, pt, width - 70):

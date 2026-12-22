@@ -1,4 +1,106 @@
 @import "tailwindcss";
+.secretField > div {
+  position: relative;
+  margin-top: 7px;
+}
+.secretField input {
+  padding-right: 46px;
+  width: 100%;
+}
+.secretField input::-ms-reveal {
+  display: none;
+}
+.secretField button {
+  position: absolute;
+  inset: 3px 4px 3px auto;
+  width: 36px;
+  border-radius: 7px;
+  color: var(--soft);
+}
+.secretField button:hover {
+  background: var(--pale);
+  color: var(--green);
+}
+.panel.boards {
+  background: linear-gradient(110deg, var(--panel) 40%, var(--pale) 150%);
+  display: grid;
+  gap: 12px;
+}
+.panel.boards p {
+  font-size: 13px;
+  margin: -6px 0 0;
+}
+.queryBox {
+  display: flex;
+  align-items: center;
+  position: relative;
+  min-width: 0;
+}
+.queryBox > svg {
+  position: absolute;
+  left: 13px;
+  color: var(--soft);
+}
+.queryBox input {
+  padding: 11px 84px 11px 40px;
+  min-width: 0;
+  width: 100%;
+  background: var(--panel);
+}
+.queryBox button {
+  position: absolute;
+  right: 12px;
+  max-width: 70px;
+}
+.boardLinks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(116px, 1fr));
+  gap: 8px;
+}
+.boards a {
+  font-size: 13px;
+  gap: 6px;
+  color: var(--green);
+}
+.boards a svg {
+  width: 14px;
+  height: 14px;
+}
+.boardLinks a {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  padding: 10px 6px;
+  border-radius: 10px;
+}
+.boardLinks a:hover {
+  background: var(--pale);
+  border-color: var(--green);
+}
+.browseLinks {
+  display: flex;
+  align-items: center;
+  gap: 8px 17px;
+  flex-wrap: wrap;
+}
+.browseLinks a:hover {
+  text-decoration: underline;
+}
+.resumeNote {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px;
+  background: var(--panel);
+}
+.resumeNote strong {
+  color: var(--green);
+}
+.panel .version {
+  border-radius: 10px;
+  padding-inline: 10px;
+}
+.version > svg:first-child {
+  color: var(--green);
+}
 .savedAnswers fieldset {
   min-width: 0;
   padding: 0;
@@ -390,7 +492,8 @@ aside svg {
 }
 aside .active {
   color: white;
-  background: #225347;
+  background: linear-gradient(100deg, #236554, #1b483e);
+  box-shadow: inset 3px 0 #83efc5;
   font-weight: 585;
 }
 aside .active svg {
@@ -1112,7 +1215,9 @@ body:has(dialog[open]) {
   border-radius: 24px;
   overflow: hidden;
   position: relative;
-  background: linear-gradient(#d7f4e9, #acdfd0);
+  background:
+    radial-gradient(ellipse at 95% 5%, #fff2ca, transparent 48%),
+    linear-gradient(140deg, #d7f4e9, #99dfc7);
   color: #0d483b;
   padding: 14% 10%;
 }
@@ -1127,8 +1232,16 @@ body:has(dialog[open]) {
   position: relative;
 }
 .authArt svg {
-  width: 32px;
-  height: 32px;
+  width: 18px;
+  height: 18px;
+}
+.authArt .eyebrow,
+.hero .eyebrow {
+  width: fit-content;
+  padding: 6px 11px;
+  background: #ffffff9e;
+  border-radius: 20px;
+  border: 1px solid #ffffffcc;
 }
 .authArt h1 {
   font-size: clamp(38px, 4.4vw, 74px);

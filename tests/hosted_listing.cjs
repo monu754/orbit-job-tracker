@@ -106,6 +106,51 @@ const server = spawn(
       if (scenario === "mobile")
         await p.setViewportSize({ width: 390, height: 844 });
       await p.goto(origin, { timeout: 90000 });
+      if (scenario === "desktop" || scenario === "mobile") {
+        assert.ok(
+          await p.locator('link[rel="icon"][href="/orbit.svg"]').count(),
+        );
+        if (scenario === "mobile")
+          await p.getByRole("button", { name: "Menu", exact: true }).click();
+        await p
+          .locator(
+            'aside button[title="' +
+              (scenario === "desktop" ? "Technical jobs" : "Sales jobs") +
+              '"]',
+          )
+          .click();
+        const keywords = p.getByLabel("Board keywords");
+        assert.match(
+          await keywords.inputValue(),
+          scenario === "desktop" ? /Software/ : /Sales/,
+        );
+        await keywords.fill("C++ & AI");
+        const boards = p.locator(".boards");
+        assert.equal(await boards.locator("a[target=_blank]").count(), 10);
+        assert.equal(
+          new URL(
+            await boards
+              .getByText("LinkedIn", { exact: true })
+              .getAttribute("href"),
+          ).searchParams.get("keywords"),
+          "C++ & AI",
+        );
+        assert.equal(
+          JSON.parse(
+            new URL(
+              await boards
+                .getByText("HiringCafe", { exact: true })
+                .getAttribute("href"),
+            ).searchParams.get("searchState"),
+          ).jobTitleQuery,
+          "C++ & AI",
+        );
+        assert.ok(
+          await p.evaluate(
+            () => document.documentElement.scrollWidth <= window.innerWidth,
+          ),
+        );
+      }
       if (scenario === "mobile") {
         await p.getByRole("button", { name: "Menu", exact: true }).click();
       }

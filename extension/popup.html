@@ -8,14 +8,14 @@
     }
     body {
       margin: 0;
-      padding: 19px;
-      width: 350px;
+      padding: 16px;
+      width: 376px;
       font:
         14px/1.48 "Segoe UI",
         system-ui,
         sans-serif;
       color: #183337;
-      background: #fbfcfc;
+      background: linear-gradient(#e3f6ef, #f6faf9 180px);
       overflow-wrap: anywhere;
     }
     header {
@@ -53,9 +53,10 @@
     }
     section {
       padding: 11px 13px;
-      background: #eef4f3;
-      border-radius: 10px;
-      margin: 16px 0;
+      background: #104b42;
+      color: white;
+      border-radius: 13px;
+      margin: 14px 0 10px;
     }
     small,
     footer {
@@ -108,24 +109,118 @@
       color: #086d58;
       font-weight: 600;
     }
+    header a {
+      margin-left: auto;
+      font-size: 13px;
+      letter-spacing: 0;
+      text-decoration: none;
+    }
+    section small {
+      color: #c0ebd9;
+    }
+    fieldset {
+      margin: 0;
+      min-width: 0;
+      border: 1px solid #dbe7e2;
+      background: white;
+      border-radius: 13px;
+      padding: 12px;
+    }
+    h2 {
+      font-size: 13px;
+      margin: 0 0 8px;
+      color: #345852;
+    }
+    .groups,
+    .copies {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .groups {
+      margin-bottom: 12px;
+    }
+    .groups label,
+    .copies button {
+      display: flex;
+      align-items: center;
+      font-size: 12px;
+      border-radius: 7px;
+      font-weight: 600;
+      gap: 6px;
+      background: #f1f6f4;
+      padding: 7px;
+    }
+    .groups label {
+      cursor: pointer;
+    }
+    .groups label:has(:checked),
+    .copies button:hover {
+      background: #e3f5ee;
+      color: #08533d;
+    }
+    input {
+      accent-color: #08735c;
+      margin: 0;
+    }
+    .copies button {
+      justify-content: center;
+      color: #216152;
+    }
+    #status {
+      max-height: 94px;
+      overflow: auto;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    footer {
+      margin-bottom: 0;
+    }
+    #action {
+      border-radius: 11px;
+      box-shadow: 0 3px 6px #123c2f19;
+    }
   </style>
-  <header><i aria-hidden="true"></i>Orbit<span>MANUAL FILL</span></header>
+  <header>
+    <i aria-hidden="true"></i>Orbit<a
+      id="orbit"
+      target="_blank"
+      rel="noopener noreferrer"
+      >Open workspace ↗</a
+    >
+  </header>
   <section>
-    <small>Current site</small><strong id="site">Checking tab…</strong>
+    <small>Fill on this site</small><strong id="site">Checking tab…</strong>
+    <small id="account"></small>
   </section>
-  <div hidden id="settings">
+  <fieldset hidden id="settings">
+    <h2>Choose what to share</h2>
+    <div class="groups">
+      <label
+        ><input id="contact" type="checkbox" checked />Contact &amp;
+        location</label
+      >
+      <label><input id="links" type="checkbox" checked />Profile links</label>
+      <label
+        ><input id="background" type="checkbox" checked />Education &amp;
+        work</label
+      >
+      <label><input id="answers" type="checkbox" checked />Job answers</label>
+    </div>
     <label for="resume">Resume attachment</label>
     <select id="resume">
       <option value="">No attachment</option>
     </select>
-    <small>Only select a file you want to share with this site.</small>
-  </div>
-  <p id="status" role="status">Connecting to Orbit…</p>
+    <div class="copies">
+      <button id="copy-email">Copy email</button
+      ><button id="copy-phone">Copy phone</button>
+    </div>
+  </fieldset>
+  <p id="status" role="status" tabindex="0">Connecting to Orbit…</p>
   <button id="action" disabled>Start filling</button>
   <footer>
-    Fills supported empty fields from your profile and saved answers. Sites can
-    save edits immediately. Review everything and submit yourself.
+    Sites may save edits immediately. Review sensitive questions and consent
+    yourself. Orbit never submits.
   </footer>
-  <a id="orbit" target="_blank" rel="noopener noreferrer">Open Orbit ↗</a>
   <script src="popup.js"></script>
 </html>

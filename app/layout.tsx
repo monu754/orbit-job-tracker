@@ -1,6 +1,7 @@
 import "@fontsource-variable/inter";
 import "./styles.css";
 export const metadata = {
+  icons: { icon: "/orbit.svg" },
   title: "Orbit · Job search workspace",
   description:
     "Discover roles, prepare applications and track your job search.",

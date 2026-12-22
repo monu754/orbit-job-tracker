@@ -76,14 +76,45 @@
     }
     if (!row.combo || el.tagName !== "INPUT") return false;
     el.focus();
-    el.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
-    el.dispatchEvent(
-      new KeyboardEvent("keydown", {
-        key: "ArrowDown",
-        keyCode: 40,
-        bubbles: true,
-      }),
-    );
+    // React Select changes focus, menu state and the search input in
+    // separate renders. Let each update settle before the next event.
+    await delay(60);
+    if (!safe() || !el.isConnected) return false;
+    const trigger = el
+      .closest(".select__control")
+      ?.querySelector('button[type="button"][aria-label="Toggle flyout"]');
+    if (trigger && el.getAttribute("aria-expanded") !== "true") {
+      // Greenhouse binds its flyout to the release, not the click alone.
+      for (const type of ["mousedown", "mouseup"])
+        trigger.dispatchEvent(
+          new MouseEvent(type, {
+            bubbles: true,
+            cancelable: true,
+            button: 0,
+            view: window,
+          }),
+        );
+      await delay(120);
+      if (el.getAttribute("aria-expanded") !== "true") trigger.click();
+    }
+    if (!trigger && el.getAttribute("aria-expanded") !== "true") {
+      el.dispatchEvent(
+        new MouseEvent("mousedown", {
+          bubbles: true,
+          cancelable: true,
+          button: 0,
+        }),
+      );
+      await delay(80);
+    }
+    if (!trigger && el.getAttribute("aria-expanded") !== "true")
+      el.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "ArrowDown",
+          keyCode: 40,
+          bubbles: true,
+        }),
+      );
     const search =
       !row.readonly &&
       ![
@@ -92,25 +123,26 @@
         "rubrikHistory",
         "rubrikOnsite2027",
       ].includes(key);
-    if (search)
-      change(
-        el,
-        key === "dial"
-          ? "India"
-          : key === "degree"
-            ? value.split(/['’]/)[0]
-            : value,
-      );
+    await delay(80);
+    if (!safe() || !el.isConnected) return false;
+    const query =
+      key === "dial"
+        ? "India"
+        : key === "degree"
+          ? value.split(/['’]/)[0]
+          : value;
+    if (search) change(el, query);
+    let picked = false;
     try {
       for (let retry = 0; retry < 22; retry++) {
         await delay(100);
         if (!safe() || !el.isConnected) return false;
+        const id =
+          el.getAttribute("aria-controls") || el.getAttribute("aria-owns");
         const lists = [...document.querySelectorAll('[role="listbox"]')].filter(
-          visible,
+          (list) => visible(list) && (!id || id.split(/\s+/).includes(list.id)),
         );
         if (lists.length !== 1) continue;
-        const id = el.getAttribute("aria-controls");
-        if (id && id !== lists[0].id) continue;
         const options = [
           ...lists[0].querySelectorAll('[role="option"]'),
         ].filter(
@@ -120,16 +152,40 @@
             matches(key, o.innerText, value, p),
         );
         if (options.length !== 1) continue;
-        options[0].click();
-        await delay(110);
-        return (
-          matches(key, inspect(el).value, value, p) &&
-          el.getAttribute("aria-expanded") !== "true"
+        const opt = options[0];
+        picked = true;
+        opt.scrollIntoView({ block: "nearest" });
+        opt.dispatchEvent(
+          new MouseEvent("mousedown", {
+            bubbles: true,
+            cancelable: true,
+            button: 0,
+          }),
         );
+        if (opt.isConnected)
+          opt.dispatchEvent(
+            new MouseEvent("mouseup", {
+              bubbles: true,
+              cancelable: true,
+              button: 0,
+            }),
+          );
+        if (opt.isConnected && visible(opt)) opt.click();
+        for (let n = 0; n < 12; n++) {
+          await delay(60);
+          if (!safe() || !el.isConnected) return false;
+          if (
+            el.getAttribute("aria-expanded") !== "true" &&
+            matches(key, inspect(el).value, value, p)
+          )
+            return true;
+        }
+        return false;
       }
       return false;
     } finally {
       if (el.isConnected) {
+        if (!picked && search && el.value === query && safe()) change(el, "");
         el.dispatchEvent(
           new KeyboardEvent("keydown", {
             key: "Escape",
@@ -146,11 +202,18 @@
     if (!allowed(data.url)) return { reason: "blocked" };
     const p = { ...data.profile },
       resume = data.resume;
-    const parts = p.name.trim().split(/\s+/);
+    const parts = (p.name || "").trim().split(/\s+/);
     p.first = parts[0];
     if (parts.length > 1) p.last = parts.slice(1).join(" ");
     p.city = p.location?.split(",")[0].trim();
-    p.dial = /^\+91[ -]?\d/.test(p.phone || "") ? "+91" : "";
+    p.locationCountry = p.country;
+    const compact = (p.phone || "").replace(/[\s().-]/g, "");
+    const national =
+      compact.match(/^(?:\+91|0091|91)(\d{10})$/)?.[1] ||
+      (/^india$/i.test(p.country || "") && /^\d{10}$/.test(compact)
+        ? compact
+        : "");
+    p.dial = national ? "+91" : "";
     const form = application(p);
     if (!form) return { reason: "multiple" };
     const safe = () => form.isConnected && allowed(data.url);
@@ -194,7 +257,18 @@
         continue;
       if (key === "start" && (row.checked || row.alreadyChecked)) continue;
       if (key !== "start" && row.value) {
-        if (key === "dial" && row.value.includes("+91")) p.dialSelected = true;
+        if (
+          key === "dial" &&
+          matches(
+            "dial",
+            row.type === "select-one"
+              ? el.selectedOptions[0]?.text || ""
+              : row.value,
+            p.dial,
+            p,
+          )
+        )
+          p.dialSelected = true;
         if (key === "school" && row.value === "Other") p.otherSchool = p.school;
         continue;
       }
@@ -265,12 +339,7 @@
             todo.add(titles[key]);
             continue;
           }
-          change(
-            el,
-            key === "phone" && p.dialSelected
-              ? value.replace(/^\+91\s*/, "")
-              : value,
-          );
+          change(el, key === "phone" && p.dialSelected ? national : value);
         }
         used.add(key);
       } catch {
@@ -298,7 +367,7 @@
             ? el.selectedOptions[0]?.text || ""
             : row.value;
         const digits = (s) =>
-          (s || "").replace(/\D/g, "").replace(/^91(?=\d{10}$)/, "");
+          (s || "").replace(/\D/g, "").replace(/^(?:00)?91(?=\d{10}$)/, "");
         if (
           key === "file"
             ? el.files?.[0]?.name === resume?.name

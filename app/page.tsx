@@ -20,7 +20,8 @@ import {
   Menu,
   X,
   ChevronRight,
-  Orbit,
+  Eye,
+  EyeOff,
   ArrowRight,
   LoaderCircle,
   History,
@@ -66,8 +67,32 @@ const nav = [
 function Brand() {
   return (
     <div className="brand">
-      <Orbit size={31} strokeWidth={2.2} />
+      <img alt="" width="35" height="35" src="/orbit.svg" />
       Orbit
+    </div>
+  );
+}
+function PasswordInput({
+  label,
+  ...props
+}: React.InputHTMLAttributes<HTMLInputElement> & { label: string }) {
+  const [shown, setShown] = useState(false);
+  const action = (shown ? "Hide " : "Show ") + label.toLowerCase();
+  return (
+    <div className="secretField">
+      <label htmlFor={props.name}>{label}</label>
+      <div>
+        <input {...props} id={props.name} type={shown ? "text" : "password"} />
+        <button
+          type="button"
+          title={action}
+          aria-label={action}
+          aria-pressed={shown}
+          onClick={() => setShown(!shown)}
+        >
+          {shown ? <EyeOff /> : <Eye />}
+        </button>
+      </div>
     </div>
   );
 }
@@ -217,31 +242,25 @@ function Login({ onSuccess }: { onSuccess: () => Promise<void> }) {
             </label>
           )}
           {!request && (
-            <label>
-              {reset ? "New password" : "Password"}
-              <input
-                name="password"
-                type="password"
-                minLength={10}
-                maxLength={200}
-                placeholder="At least 10 characters"
-                autoComplete={login ? "current-password" : "new-password"}
-                required
-              />
-            </label>
+            <PasswordInput
+              label={reset ? "New password" : "Password"}
+              name="password"
+              minLength={10}
+              maxLength={200}
+              placeholder="At least 10 characters"
+              autoComplete={login ? "current-password" : "new-password"}
+              required
+            />
           )}
           {ticket && (
-            <label>
-              Confirm password
-              <input
-                name="confirm"
-                type="password"
-                minLength={10}
-                maxLength={200}
-                autoComplete="new-password"
-                required
-              />
-            </label>
+            <PasswordInput
+              label="Confirm password"
+              name="confirm"
+              minLength={10}
+              maxLength={200}
+              autoComplete="new-password"
+              required
+            />
           )}
           {error && <div role="alert">{error}</div>}
           <button disabled={busy} className="primary" type="submit">
@@ -292,7 +311,9 @@ function Login({ onSuccess }: { onSuccess: () => Promise<void> }) {
       </div>
       <div className="authArt">
         <div>
-          <Sparkles />
+          <div className="eyebrow">
+            <Sparkles /> Your job search workspace
+          </div>
           <h1>
             Find your next
             <br />
@@ -557,14 +578,19 @@ function SettingsPage() {
       >
         <h2>Account</h2>
         {d.email}
-        <label>
-          Current password
-          <input type="password" name="password" required />
-        </label>
-        <label>
-          New password
-          <input type="password" minLength={10} name="newPassword" required />
-        </label>
+        <PasswordInput
+          label="Current password"
+          autoComplete="current-password"
+          name="password"
+          required
+        />
+        <PasswordInput
+          label="New password"
+          autoComplete="new-password"
+          minLength={10}
+          name="newPassword"
+          required
+        />
         <button className="primary">Update password</button>
       </form>
     </div>

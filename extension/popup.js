@@ -82,15 +82,29 @@ async function init() {
       "Save a profile in Orbit → My resumes, then reopen this popup.",
     );
   for (const f of preview.resumes)
-    $("resume").add(new Option(f.name + " · #" + f.id, String(f.id)));
+    $("resume").add(new Option("#" + f.id + " · " + f.name, String(f.id)));
   $("settings").hidden = false;
-  tell("Using " + preview.profile.name + "\n" + preview.account);
+  $("account").textContent = preview.profile.name + " · " + preview.account;
+  for (const field of ["email", "phone"]) {
+    const button = $("copy-" + field);
+    button.disabled = !preview.profile[field];
+    button.onclick = async (event) => {
+      if (!event.isTrusted) return;
+      try {
+        await navigator.clipboard.writeText(preview.profile[field]);
+        tell("Copied " + field + " to your clipboard.");
+      } catch {
+        tell("Clipboard unavailable. Copy the value from My resumes.");
+      }
+    };
+  }
+  tell("Ready to fill empty fields.");
   const action = $("action");
   action.disabled = false;
   action.onclick = async (event) => {
     if (!event.isTrusted || action.disabled) return;
     action.disabled = true;
-    $("resume").disabled = true;
+    $("settings").disabled = true;
     tell("Checking this form…");
     try {
       const [active] = await chrome.tabs.query({
@@ -125,9 +139,40 @@ async function init() {
         return tell(
           "Your Orbit session changed. Sign in again and reopen the extension.",
         );
-      const payload = { url: tab.url, profile: current.profile };
+      const profile = {};
+      const include = (keys) => {
+        for (const key of keys)
+          if (current.profile[key]) profile[key] = current.profile[key];
+      };
+      if ($("contact").checked)
+        include(["name", "email", "phone", "country", "location"]);
+      if ($("links").checked) include(["linkedin", "github", "portfolio"]);
+      if ($("background").checked)
+        include([
+          "year",
+          "school",
+          "degree",
+          "major",
+          "employer",
+          "title",
+          "currentEmployer",
+          "internship",
+          "cgpa",
+          "gradeScale",
+          "codeforcesRating",
+          "codechefRating",
+        ]);
+      if ($("answers").checked)
+        include([
+          "eligibleIndia",
+          "sponsorIndia",
+          "deadline",
+          "start",
+          "indiaRole",
+        ]);
+      const payload = { url: tab.url, profile };
       // Only the exact employer and role may receive employer-specific answers.
-      if (url.hostname === "job-boards.greenhouse.io") {
+      if ($("answers").checked && url.hostname === "job-boards.greenhouse.io") {
         const id =
           url.pathname.match(/^\/rubrik\/jobs\/(\d+)\/?$/)?.[1] ||
           (url.pathname === "/embed/job_app" &&
@@ -183,7 +228,7 @@ async function init() {
       );
     } finally {
       action.disabled = false;
-      $("resume").disabled = false;
+      $("settings").disabled = false;
     }
   };
 }

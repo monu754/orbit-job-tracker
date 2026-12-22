@@ -144,6 +144,14 @@ const html =
         await p.fill("[name=confirm]", password);
       }
       await p.fill("[name=password]", password);
+      for (const eye of await p.locator(".secretField button").all()) {
+        const input = eye.locator("..").locator("input");
+        await eye.click();
+        assert.equal(await input.getAttribute("type"), "text");
+        assert.equal(await input.inputValue(), password);
+        await eye.click();
+        assert.equal(await input.getAttribute("type"), "password");
+      }
       const submitted = p.waitForResponse(
         (r) => r.url() === origin + "/api/auth/" + action,
       );
@@ -174,6 +182,15 @@ const html =
     await p.fill("[name=email]", "test@example.org");
     await p.fill("[name=password]", "fixture-password");
     await p.click("form .primary");
+    await p.locator("aside button[title=Settings]").click();
+    await p.getByRole("button", { name: "Show current password" }).click();
+    assert.equal(await p.locator("#password").getAttribute("type"), "text");
+    assert.equal(
+      await p.locator("#newPassword").getAttribute("type"),
+      "password",
+    );
+    await p.getByRole("button", { name: "Show new password" }).click();
+    assert.equal(await p.locator("#newPassword").getAttribute("type"), "text");
     await p.locator("aside button[title=Applications]").click();
     await p
       .getByText("Software Engineering Intern", { exact: true })
@@ -200,7 +217,7 @@ const html =
         );
       const { extensions } = await chrome.send("Extensions.getExtensions");
       const ext = extensions.find((e) => e.name.includes("Orbit"));
-      assert.equal(ext.version, "4.0.0");
+      assert.equal(ext.version, "4.1.0");
       const previous = new Set(
         (await chrome.send("Target.getTargets")).targetInfos.map(
           (t) => t.targetId,
@@ -335,6 +352,47 @@ const html =
     assert.equal(await other.locator("#consent").isChecked(), false);
     await v.click("No matching empty fields");
     await v.close().catch(() => {});
+    await other.setContent(`<form>
+        <fieldset><legend>Phone</legend>
+        <div class="select__control">
+          <span class="select__single-value"></span>
+          <div><input aria-label="Country" id="country" role="combobox" aria-controls="countries" aria-expanded="false"></div>
+          <button aria-label="Toggle flyout" type="button">Open</button>
+        </div>
+        <input type="tel" aria-label="Phone" id="tel">
+        </fieldset>
+        <input aria-label="Graduation year" id="year">
+        <div role="listbox" id="countries" hidden>
+          <div role="option">British Indian Ocean Territory (+246)</div>
+          <div role="option">India (+91)</div>
+        </div>
+        <div role="listbox"><div role="option">India (+91)</div></div>
+        <script>
+          const field=document.querySelector("#country"), box=document.querySelector("#countries");
+          document.querySelector("button").onmouseup=()=>{
+            box.hidden=false; field.setAttribute("aria-expanded","true")
+          };
+          box.onclick=e=>{
+            document.querySelector(".select__single-value").textContent=e.target.innerText;
+            box.hidden=true;field.value="";field.setAttribute("aria-expanded","false")
+          };
+        </script>
+      </form>`);
+    const split = await popup(other);
+    await split.evaluate("document.querySelector('#background').checked=false");
+    await split.click("2 of 2 entries confirmed");
+    assert.equal(
+      await other.locator(".select__single-value").innerText(),
+      "India (+91)",
+    );
+    assert.equal(await other.locator("#tel").inputValue(), "8000011111");
+    assert.equal(await other.locator("#year").inputValue(), "");
+    await split.evaluate(
+      "document.querySelector('#background').checked=true;document.querySelector('#contact').checked=false",
+    );
+    await split.click("1 of 1 entries confirmed");
+    assert.equal(await other.locator("#year").inputValue(), "2027");
+    await split.close().catch(() => {});
     await other.setContent(
       '<form><input name="email"><input type="password"></form>',
     );

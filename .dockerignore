@@ -13,6 +13,7 @@ app/**
 !public/
 public/**
 !public/horizon.svg
+!public/orbit.svg
 !requirements.txt
 !backend/
 backend/**

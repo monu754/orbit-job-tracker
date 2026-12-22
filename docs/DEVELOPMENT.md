@@ -12,12 +12,14 @@ Complete the dependency and environment steps in [first-time setup](../README.md
 | `next.config.mjs` | Routes browser requests under `/api/*` to FastAPI |
 | `backend/main.py`, `backend/db.py` | Authentication, endpoints, session and account data, jobs, events and files |
 | `backend/discovery.py`, `verification.py`, `service.py` | Public feeds, posting checks and refresh logic |
-| `backend/resume.py`, `matching.py`, `comparison.py`, `tailoring.py` | Extraction, scoring, source selection and tailored PDF generation |
+| `backend/resume.py`, `matching.py`, `comparison.py`, `tailoring.py`, `resume_layout.py` | Extraction, scoring, source selection, ranking and PDF layout |
 | `backend/assistant.py`, `answers.py` | Drafts and reusable application answers |
 | `backend/apply.py`, `apply.cjs` | Posting validation and local Playwright automation |
 | `extension/` | Optional Chrome helper for manual transfers |
 | `tests/` | API tests, synthetic data, browser workflows and form fixtures |
 | `start_orbit.py`, `start-orbit.cmd` | Local launcher and Windows shortcut |
+
+When changing the PDF template, increment `RENDER_VERSION` in `backend/tailoring.py` to avoid reusing a previously rendered file. Only generated versions support inline preview. Use synthetic profiles in tests. Keep real documents, private screenshots and downloaded extension bundles outside Git.
 
 ## Development servers
 

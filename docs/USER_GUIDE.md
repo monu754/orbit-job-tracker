@@ -21,7 +21,7 @@ In **My resumes**, keep the source files you want to compare, such as an enginee
 ## Find and track jobs
 
 1. Open **Technical jobs** or **Sales jobs** and choose **Refresh feeds**. The app searches configured public Greenhouse and Lever boards for relevant India openings. Configure comma-separated board names with `GREENHOUSE` and `LEVER` in `.env`. Restart after changing settings. Pay stays undisclosed when the employer gives no figure.
-2. Use Search other job boards to open LinkedIn, Naukri, Indeed, Wellfound, Internshala, Cutshort or Foundit. Paste the URL and full text into Add application. Greenhouse, Lever and selected company links with supported posting IDs import automatically. No logged-in scraping or restricted-site integration is included.
+2. Edit **Board keywords** for HiringCafe, Glassdoor, LinkedIn, Indeed, Naukri or Foundit. For Wellfound, Internshala, Cutshort and YC Startups, choose **Copy** and paste the keywords on the site. Some boards may reset filters or require sign-in. Use **Import URL** with the employer link. Enter the description and details manually for unsupported sites. Only supported employer feeds can verify an opening automatically.
 3. Bookmark a job to move it into Applications. Open it to change stages, use Edit for dates, recruiter, pay and notes, or log responses in History. Stage changes only update your records. They never submit anything. Calendar suggests a follow-up seven days after an application without a recorded response. Notifications are in-app. Find closed postings in **Expired**.
 4. Open a role to prepare its PDF automatically. Review **Suggested resume changes** and **Prepare**. Record the version actually used. Drafts supports job description review, cover letters, application evidence, recruiter messages and follow-ups. Review and send manually.
 
@@ -72,19 +72,23 @@ Neither score predicts a hiring decision. Check graduation dates, work authoriza
 3. Technical versions emphasize skills, engineering work and relevant projects. Sales versions give more space to communication, coordination and customer-facing evidence. The generator ranks source material locally. The employer description supplies the target and ranking criteria. Suggestions are shown separately and require your review. Correct the saved profile or upload a revised document to include new verified details.
 4. **Download tailored PDF** and confirm the attachment selector. Reopening an unchanged role reuses the PDF. A changed description, category, profile or source can create a new version. Original files and recorded application versions remain available. If input is missing, add a description or save resume details first. For a previously applied role with a recorded version, that version stays selected. **Record as used** updates your tracker manually.
 
+**Preview PDF** opens the generated version in a new tab. Match its number with the attachment in Chrome. The template uses serif text, ruled headings, a two-column contact block, grouped skills and numbered projects. It keeps the heading order for both tracks and prioritizes relevant work within sections. Verify long links, dates and page breaks. To recover skill labels and paired GitHub and Live project links from an older upload, upload the original text-based PDF again and review its extracted details. Existing versions remain unchanged.
+
 ## Apply and review
 
 ### Hosted Orbit
 
 **Apply** and **Open listing** open the employer page in a new tab. Neither button starts autofill. The Chrome extension also works on forms you open outside Orbit.
 
-1. Sign in to Orbit in your regular desktop Chrome profile. Under a verified job, click **Download Orbit for Chrome · v4**. Extract the ZIP to a folder you will keep.
+1. Sign in to Orbit in your regular desktop Chrome profile. Under a verified job, click **Download Orbit for Chrome · v4.1**. Extract the ZIP to a folder you will keep. To update an existing unpacked extension, replace its files in the same folder and click **Reload** on its card in Chrome Extensions. Refresh any form tab before starting work if it still has the previous version active.
 2. Visit `chrome://extensions`, disable older versions of Orbit, enable Developer mode, choose **Load unpacked** and select the folder containing `manifest.json`. Pin **Orbit · Review & Fill** from Chrome’s Extensions menu.
 3. Save your contact details and application answers in **My resumes**. For a job-specific PDF, open the job in Orbit and wait for the tailored version to appear.
-4. Open a form on an HTTPS site you trust. Click the Orbit toolbar icon. Check the site and account. Select a resume by name only if you want to share it. **No attachment** is the default.
+4. Open a form on an HTTPS site you trust. Click the Orbit toolbar icon and check the site and account. Clear any groups you want to skip. Education and work includes CGPA and coding ratings. Job answers includes availability and eligibility. Select a resume by number only if you want to share it. **No attachment** is the default. **Copy phone** and **Copy email** put only that value on the system clipboard.
 5. Choose **Start filling**. Orbit fills recognized empty fields once on the active page. Review the results and complete remaining questions manually. On a new page or later form step, open Orbit and choose **Start filling** again.
 
 The extension never submits. Websites may save fields or files immediately. Only use it where permitted. Existing values, consent, signatures and NDA acknowledgments stay manual. Password and verification screens, embedded forms, browser settings and unusual controls may be unsupported. Open an embedded form directly if the site provides a link. If Chrome blocks access to your session, keep a signed-in Orbit tab open in the same browser profile and retry.
+
+For split Indian phone fields, save the number with +91 or save India and ten national digits. Orbit checks the calling code before entering the national number. If the code is ambiguous or a custom dropdown cannot be confirmed, inspect both fields manually. Type-ahead menus and controls inside frames vary by site.
 
 ### Local Orbit
 
