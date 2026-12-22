@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ResumeComparison } from "./comparison";
 import { CoverLetter } from "./cover-letter";
 import { LocationSelect } from "./location-select";
+import { HiringCafeSearch } from "./external-search";
 import { FirstSearchNotice } from "./search-notice";
 import {
   ArrowUpRight,
@@ -161,7 +162,7 @@ function BoardSearch({ sales }: { sales: boolean }) {
   const boards = [
     [
       "HiringCafe",
-      "hiring.cafe/?searchState=" +
+      "hiringcafe.com/?searchState=" +
         encodeURIComponent(JSON.stringify({ jobTitleQuery: q })),
     ],
     ["Glassdoor", "www.glassdoor.co.in/Job/jobs.htm?sc.keyword=" + term],
@@ -199,6 +200,18 @@ function BoardSearch({ sales }: { sales: boolean }) {
     ["Weekday", "www.weekday.works/jobs"],
     ["Hirist", "www.hirist.com/"],
     ["iimjobs", "www.iimjobs.com/"],
+  ];
+  const additional = [
+    ["SimplyHired", "simplyhired.com"],
+    ["Welcome to the Jungle", "welcometothejungle.com"],
+    ["Workopolis", "workopolis.com"],
+    ["CareerBuilder", "careerbuilder.com"],
+    ["My Job Hunter", "myjobhunter.ai"],
+    ["Upwork", "upwork.com/freelance-jobs"],
+    ["Jobboom", "jobboom.com/en/job/"],
+    ["Eluta", "eluta.ca"],
+    ["CareerJet", "careerjet.co.in"],
+    ["Arbeitnow", "arbeitnow.com"],
   ];
   function board([name, path]: string[]) {
     return (
@@ -249,6 +262,16 @@ function BoardSearch({ sales }: { sales: boolean }) {
         <p>Use Copy above to paste your keywords into these sites.</p>
         <div className="boardLinks">{browse.map(board)}</div>
       </div>
+      <HiringCafeSearch key={q} query={q} />
+      <div className="siteDirectory">
+        <strong>Additional job sites</strong>
+        <small>Open the site or search its publicly indexed pages. Availability and regions vary.</small>
+        <div className="boardLinks">{additional.map(([name, domain]) => <div className="externalSite" key={name}>
+          <a href={"https://" + domain} target="_blank" rel="noreferrer">{name} <ArrowUpRight /></a>
+          <a href={"https://www.google.com/search?q=" + encodeURIComponent("site:" + domain.split("/")[0] + " " + q)}
+            target="_blank" rel="noreferrer">Search pages <Search size={14} /></a>
+        </div>)}</div>
+      </div>
     </section>
   );
 }
@@ -262,12 +285,15 @@ function Filters({
   const { d } = useApp();
   const [f, set] = useState<Record<string, string>>({}),
     [show, toggle] = useState(false),
-    [cities, setCities] = useState<string[]>([]);
-  const clear = () => { set({}); setCities([]); };
+    [cities, setCities] = useState<string[]>([]),
+    [page, setPage] = useState(1);
+  const panel = useRef<HTMLDivElement>(null);
+  const clear = () => { set({}); setCities([]); setPage(1); };
   const field = (k: string) => ({
     value: f[k] || "",
-    onChange: (e: React.ChangeEvent<HTMLSelectElement | HTMLInputElement>) =>
-      set({ ...f, [k]: e.target.value }),
+    onChange: (e: React.ChangeEvent<HTMLSelectElement | HTMLInputElement>) => {
+      set({ ...f, [k]: e.target.value }); setPage(1);
+    },
   });
   const has = (s: string, k: string) =>
     !f[k] || s.toLowerCase().includes(f[k].toLowerCase());
@@ -296,8 +322,23 @@ function Filters({
             ? (b.applied || "").localeCompare(a.applied || "") || b.id - a.id
             : personalRank(b, d) - personalRank(a, d),
   );
+  const pageSize = 12;
+  const pages = Math.max(1, Math.ceil(list.length / pageSize));
+  const currentPage = Math.min(page, pages);
+  function changePage(next: number) {
+    setPage(next);
+    panel.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  const pagination = list.length > pageSize && <nav className="listPagination" aria-label="Job list pages">
+    <small>Showing {(currentPage - 1) * pageSize + 1}–{Math.min(currentPage * pageSize, list.length)} of {list.length}</small>
+    <div className="row">
+      <button className="outline" disabled={currentPage === 1} onClick={() => changePage(currentPage - 1)}>Previous</button>
+      <span>Page {currentPage} of {pages}</span>
+      <button className="outline" disabled={currentPage === pages} onClick={() => changePage(currentPage + 1)}>Next</button>
+    </div>
+  </nav>;
   return (
-    <div className="panel">
+    <div className="panel" ref={panel}>
       <div className="filter row">
         <label className="searchBox">
           <Search />
@@ -324,7 +365,7 @@ function Filters({
             <label>Location
               <select aria-label="Location" value="" onChange={e => {
                 const city = e.target.value;
-                if (city && !cities.includes(city)) setCities([...cities, city]);
+                if (city && !cities.includes(city)) { setCities([...cities, city]); setPage(1); }
               }}>
                 <option value="">Add a listed location</option>
                 {[...new Set(jobs.map(j => j.location).filter(Boolean))].sort().filter(c => !cities.includes(c))
@@ -332,7 +373,7 @@ function Filters({
               </select>
             </label>
             <div className="row wrap">{cities.map(c => <button key={c} className="outline" type="button"
-              aria-label={`Remove ${c}`} onClick={() => setCities(cities.filter(x => x !== c))}>{c} ×</button>)}</div>
+              aria-label={`Remove ${c}`} onClick={() => { setCities(cities.filter(x => x !== c)); setPage(1); }}>{c} ×</button>)}</div>
           </div>
           {[
             ["skill", "Keyword"],
@@ -369,13 +410,15 @@ function Filters({
           </button>
         </div>
       )}
-      {list.length ? <Rows jobs={list} /> : (
+      {pagination}
+      {list.length ? <Rows jobs={list.slice((currentPage - 1) * pageSize, currentPage * pageSize)} /> : (
         <div className="empty resultEmpty">
           <Search />
           <strong>No jobs match these filters</strong>
           <button className="outline" onClick={clear}>Clear filters</button>
         </div>
       )}
+      {pagination}
     </div>
   );
 }
@@ -441,9 +484,11 @@ export function Jobs({ sales = false }: { sales?: boolean }) {
 export function AppliedJobs() {
   const { d, go } = useApp();
   const [category, setCategory] = useState("all");
+  const [stage, setStage] = useState("all");
   const all = d.jobs.filter(submitted);
   const jobs = all.filter(
-    (j) => category === "all" || j.sales === (category === "sales"),
+    (j) => (category === "all" || j.sales === (category === "sales"))
+      && (stage === "all" || j.status === stage),
   );
   return (
     <div className="stack">
@@ -462,6 +507,10 @@ export function AppliedJobs() {
             Sales · {all.filter((j) => j.sales).length}
           </option>
         </select>
+        <select aria-label="Application stage" value={stage} onChange={e => setStage(e.target.value)}>
+          <option value="all">All stages</option>
+          {stages.map(s => <option key={s} value={s}>{s}</option>)}
+        </select>
         <button className="outline" onClick={() => go("Applications")}>
           <Columns3 />
           View pipeline
@@ -472,11 +521,12 @@ export function AppliedJobs() {
         a role as Applied after you submit it on the employer site.
       </p>
       {jobs.length ? (
-        <Filters jobs={jobs} applied />
+        <Filters key={category + stage} jobs={jobs} applied />
       ) : (
         <div className="panel empty resultEmpty">
           <BriefcaseBusiness />
-          <strong>No applications recorded in this category.</strong>
+          <strong>No applications match this selection.</strong>
+          {(category !== "all" || stage !== "all") && <button className="outline" onClick={() => { setCategory("all"); setStage("all"); }}>Clear selection</button>}
           <small>After submitting on the employer site, mark the role as applied.</small>
           <button className="outline" onClick={() => go(category === "sales" ? "Sales jobs" : "Technical jobs")}>Explore jobs</button>
         </div>
@@ -529,7 +579,8 @@ export function ExpiredJobs() {
 export function Pipeline() {
   const { d, open, save, run } = useApp(),
     [board, set] = useState(true),
-    [category, setCategory] = useState("all");
+    [category, setCategory] = useState("all"),
+    [visible, setVisible] = useState<Record<string, number>>({});
   const jobs = d.jobs.filter(
     (j) =>
       !expired(j) &&
@@ -574,7 +625,9 @@ export function Pipeline() {
       {board ? (
         <div className="board">
           {stages.slice(1).map((s, i) => {
-            const part = jobs.filter((j) => j.status === s);
+            const part = jobs.filter((j) => j.status === s)
+              .sort((a, b) => (b.applied || "").localeCompare(a.applied || "") || b.id - a.id);
+            const limit = visible[s] || 5;
             return (
               <section
                 key={s}
@@ -594,7 +647,7 @@ export function Pipeline() {
                   <i className={"tone t" + (i % 4)} />
                   {s} · {part.length}
                 </h3>
-                {part.map((j) => (
+                {part.slice(0, limit).map((j) => (
                   <button
                     draggable
                     onDragStart={(e) =>
@@ -613,6 +666,9 @@ export function Pipeline() {
                     </p>
                   </button>
                 ))}
+                {part.length > 5 && <button className="link" onClick={() => setVisible({
+                  ...visible, [s]: limit >= part.length ? 5 : limit + 5,
+                })}>{limit >= part.length ? "Show less" : "Show more (" + (part.length - limit) + " remaining)"}</button>}
                 <button
                   className="link"
                   onClick={() => open({ status: s }, true)}

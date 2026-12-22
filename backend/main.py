@@ -30,6 +30,8 @@ from .apply import application_data, destination, launch, progress
 from .assistant import classify_sections
 from .comparison import compare, parsed, sources
 from .cover_letter import draft
+from . import external_jobs
+import httpx
 from .db import (
     ApplicationDefaults,
     Event,
@@ -404,6 +406,27 @@ def run(tasks: BackgroundTasks, u=Depends(current)):
     if u.id not in running:
         tasks.add_task(scan, u.id)
     return {"started": True}
+
+
+class ExternalSearch(BaseModel):
+    query: str = Field(min_length=2, max_length=120)
+    location: Literal["India", "Worldwide"] = "India"
+
+
+@app.post("/api/external/hiringcafe/search")
+def search_hiringcafe(data: ExternalSearch, u=Depends(current)):
+    try:
+        return external_jobs.search(data.query.strip(), "" if data.location == "Worldwide" else data.location)
+    except (httpx.HTTPError, ValueError, KeyError, TypeError):
+        raise HTTPException(503, "HiringCafe search is unavailable. Try again later.")
+
+
+@app.get("/api/external/hiringcafe/{job_id}")
+def hiringcafe_details(job_id: str, u=Depends(current)):
+    try:
+        return external_jobs.details(job_id)
+    except (httpx.HTTPError, ValueError, KeyError, TypeError):
+        raise HTTPException(503, "HiringCafe job details are unavailable.")
 
 
 @app.get("/api/backup")

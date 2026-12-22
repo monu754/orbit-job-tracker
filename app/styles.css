@@ -2148,3 +2148,18 @@ header {
 }
 .coverLetter > button { justify-self: start; }
 .coverLetter textarea { width: 100%; resize: vertical; line-height: 1.55; }
+.externalSite { display: grid; gap: 5px; align-content: start; border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
+.externalSite a { display: inline-flex; align-items: center; justify-content: space-between; }
+.externalSite a + a { font-size: 12px; }
+.listPagination {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--line);
+}
+.listPagination .row { gap: 8px; }
+.listPagination span { font-size: 13px; }
+.board { align-items: flex-start; }

@@ -101,6 +101,15 @@ const server = spawn(process.env.ORBIT_TEST_PYTHON || 'python', ['-m', 'tests.ho
     for (const site of ['HiringCafe', 'Glassdoor', 'LinkedIn', 'Wellfound']) {
       await page.getByRole('link', { name: site, exact: true }).waitFor();
     }
+    for (const site of ['SimplyHired', 'Welcome to the Jungle', 'Workopolis', 'CareerBuilder', 'My Job Hunter', 'Upwork', 'Jobboom', 'Eluta', 'CareerJet']) {
+      await page.getByRole('link', { name: site, exact: true }).waitFor();
+    }
+    await page.route('**/api/external/hiringcafe/search', route => route.fulfill({
+      json: [{ id: 'abcdefgh1234', title: 'External Engineer', company: 'Example',
+        url: 'https://hiringcafe.com/job/example-abcdefgh1234', meta: ['Pune, India'] }],
+    }));
+    await page.getByRole('button', { name: 'Search HiringCafe' }).click();
+    await page.getByText('External Engineer · Example').waitFor();
     await page.getByText('Software Engineering Intern', { exact: true }).first().click();
     await page.getByText('Build and test Python and SQL services.', { exact: false }).first().waitFor();
     await page.getByRole('button', { name: 'Create cover letter' }).click();
@@ -151,6 +160,23 @@ const server = spawn(process.env.ORBIT_TEST_PYTHON || 'python', ['-m', 'tests.ho
     await small.getByText('No verified sales roles yet').waitFor();
     await small.goto(origin + '/job?job=1');
     await small.locator('.mobileApplyBar').getByRole('link', { name: 'Apply' }).waitFor();
+    for (let i = 0; i < 16; i++) {
+      const response = await context.request.post(origin + '/api/jobs/0', {
+        headers: { 'X-Orbit': '1', Origin: origin },
+        data: { title: 'Applied role ' + i, company: 'Example ' + i,
+          url: 'https://example.org/roles/' + i, status: 'Applied' },
+      });
+      assert(response.ok(), 'Create synthetic application');
+    }
+    await page.goto(origin + '/applied-jobs/');
+    await page.getByText('Showing 1–12 of 16').first().waitFor();
+    await page.getByRole('button', { name: 'Next', exact: true }).first().click();
+    await page.getByText('Showing 13–16 of 16').first().waitFor();
+    await page.getByLabel('Application stage').selectOption('Interview');
+    await page.getByRole('button', { name: 'Clear selection' }).click();
+    await page.goto(origin + '/applications/');
+    await page.getByRole('button', { name: /Show more/ }).first().waitFor();
+    await page.getByRole('button', { name: /Show more/ }).first().click();
     assert.deepEqual(errors, [], 'No browser runtime errors');
     console.log('Product flow passed: onboarding, resume navigation, job search, directory, details, tools, calendar, mobile empty state.');
   } finally { if (browser) await browser.close(); server.kill(); }

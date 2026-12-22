@@ -144,7 +144,17 @@ Open a job and find **Cover letter**. Choose your saved profile or an original r
 
 In Profile and the application editor, choose a state or territory and then a city. Remote and Other location are available for locations outside the India city list. In Discovery preferences, add multiple locations using the same selectors. Job filters offer a dropdown of locations present in the current results and allow multiple selections. Country of residence in autofill uses a country dropdown.
 
+## Managing a growing application list
+
+**Applied jobs** supports role and stage filters, search and sorting. Lists show 12 jobs per page with Previous and Next controls. The **Applications** board shows up to five cards per stage initially. Use Show more to expand a stage or switch to List & filters for a paginated view.
+
 ## External job sites
+
+The Technical and Sales pages include links for SimplyHired, Welcome to the Jungle, Workopolis, CareerBuilder, My Job Hunter, Upwork, Jobboom, Eluta and CareerJet. **Search pages** opens a Google site-specific search using the current board keywords. Some sites focus on Canada, freelance work or other regions. Indexed results can be incomplete or outdated.
+
+Use **Search HiringCafe** to query its public connector inside Orbit. Choose India or Worldwide. Results show the location supplied by HiringCafe. **Review and save** opens the application editor with the returned description and link. Saved external listings remain unverified until an employer posting is independently supported and checked. Search results do not enter the verified fresh feed automatically.
+
+CareerJet’s publisher API requires an approved account and has restrictions on building a separate job database. Other directory links do not provide automatic listing ingestion in Orbit.
 
 Technical and Sales jobs both show **Search other job boards** with links to HiringCafe, Glassdoor, LinkedIn, Indeed and other sites. Change the keywords to update supported search links. Browse links open the site's directory and may require pasting the copied keywords. These external searches are not automatically verified Orbit listings. Check the employer's posting before importing it.
 
