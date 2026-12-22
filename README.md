@@ -84,6 +84,8 @@ The launcher starts both servers, opens the browser and stops both when you pres
 
 ## Search and review resumes
 
+The first search publishes results as employer feeds finish and may take around five minutes or longer. Discovery and profile updates use fast keyword scoring. The India state and city selector uses the [Countries States Cities Database](https://github.com/dr5hn/countries-states-cities-database). See [data attribution and license](public/india-locations.LICENSE.txt). Regenerate the dataset with `node scripts/build-india-locations.cjs`.
+
 Choose **Set preferences** on Overview to prioritize roles, locations and experience level. Optional feedback on a match changes its recommendation order. Discovery preferences also accept additional Greenhouse and Lever board identifiers. The default lists include sources such as [Enterpret](https://job-boards.greenhouse.io/enterpret), [DevRev](https://job-boards.greenhouse.io/devrev), [Wayground](https://jobs.lever.co/Wayground) and [Hevo Data](https://jobs.lever.co/hevodata). Server configuration can override the defaults.
 
 Visitors can explore the public interactive preview before signing in. Job details show a compact resume recommendation with a link to the full advice. Match explanations, posting check dates and extension installation steps are available in the workspace.

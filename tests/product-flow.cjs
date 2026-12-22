@@ -50,14 +50,19 @@ const server = spawn(process.env.ORBIT_TEST_PYTHON || 'python', ['-m', 'tests.ho
     await page.getByRole('heading', { name: 'Set up your job search' }).waitFor();
     await page.getByRole('button', { name: 'Set preferences' }).click();
     await page.getByLabel('Preferred roles').selectOption('sales');
-    await page.getByLabel('Preferred locations').fill('Pune, Remote');
+    await page.getByLabel('State or territory').selectOption({ label: 'Maharashtra' });
+    await page.getByLabel('City', { exact: true }).selectOption({ label: 'Pune' });
+    await page.getByRole('button', { name: 'Add location' }).click();
+    await page.getByLabel('State or territory').selectOption('remote');
+    await page.getByRole('button', { name: 'Add location' }).click();
     await page.getByText('Add employer job boards').click();
     await page.getByLabel('Greenhouse identifiers').fill('exampleboard');
     await page.getByRole('button', { name: 'Save preferences' }).click();
     await page.getByText('Discovery preferences saved').waitFor();
     await page.reload();
     assert.equal(await page.getByLabel('Preferred roles').inputValue(), 'sales');
-    assert.equal(await page.getByLabel('Preferred locations').inputValue(), 'Pune, Remote');
+    await page.getByRole('button', { name: 'Remove Pune, Maharashtra, India' }).waitFor();
+    await page.getByRole('button', { name: 'Remove Remote' }).waitFor();
     const answers = await context.request.post(origin + '/api/autofill', {
       headers: { 'X-Orbit': '1', Origin: origin }, data: { cgpa: '8.5' },
     });
@@ -70,6 +75,17 @@ const server = spawn(process.env.ORBIT_TEST_PYTHON || 'python', ['-m', 'tests.ho
     await page.getByRole('heading', { name: 'Resume library' }).first().waitFor();
     await page.locator('input[type=file]').first().setInputFiles(path.join(dir, 'sample-resume.pdf'));
     await page.getByText('sample-resume.pdf', { exact: false }).first().waitFor();
+    await page.getByText('Resumes saved to library').waitFor();
+    await page.getByRole('link', { name: 'Profile', exact: true }).click();
+    await page.getByRole('heading', { name: 'Candidate profile' }).waitFor();
+    await page.locator('input[type=file]').first().setInputFiles(path.join(dir, 'sample-resume.pdf'));
+    await page.getByText('Resume details are ready to review.', { exact: false }).waitFor();
+    assert.equal(await page.locator('.reviewNotice').count() > 0, true);
+    await page.getByLabel('name', { exact: true }).fill('Test Person');
+    await page.getByLabel('State or territory').selectOption({ label: 'Karnataka' });
+    await page.getByLabel('City', { exact: true }).selectOption({ label: 'Bengaluru' });
+    await page.getByRole('button', { name: /Save profile/ }).click();
+    await page.getByText('Profile saved. Your matches are being updated.').waitFor();
     await page.getByRole('link', { name: 'Technical jobs' }).click();
     await page.getByText('Software Engineering Intern', { exact: true }).first().waitFor();
     await page.getByPlaceholder('Search jobs or companies').fill('nothing-matches');
@@ -82,7 +98,7 @@ const server = spawn(process.env.ORBIT_TEST_PYTHON || 'python', ['-m', 'tests.ho
     await page.getByText('Build and test Python and SQL services.', { exact: false }).first().waitFor();
     await page.getByRole('button', { name: 'Review advice' }).waitFor();
     await page.getByRole('button', { name: 'Review advice' }).click();
-    await page.getByText('Download original', { exact: true }).waitFor();
+    await page.getByText('Download original', { exact: true }).first().waitFor();
     await page.getByText('How to install and use the extension').click();
     await page.getByText(/Select the folder containing manifest.json/).waitFor();
     await page.getByRole('link', { name: 'Match', exact: true }).click();

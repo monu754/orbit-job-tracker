@@ -1,7 +1,9 @@
 import html
 import os
 import re
-from concurrent.futures import ThreadPoolExecutor
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from urllib.parse import parse_qs, urlsplit
 
 import httpx
@@ -239,7 +241,28 @@ def import_url(url):
     return dict(url=url, source=parts.hostname.removeprefix("www."))
 
 
-def discover(extra=None):
+_feed_cache = {}
+_feed_lock = threading.Lock()
+
+
+def cached_fetch(board, lever):
+    key = (board, lever)
+    with _feed_lock:
+        cached = _feed_cache.get(key)
+        if cached and time.monotonic() - cached[0] < 300:
+            return cached[1]
+    result = fetch(board, lever)
+    checked_at = time.time()
+    result = [dict(item, _checkedAt=checked_at) for item in result]
+    with _feed_lock:
+        now = time.monotonic()
+        for old in [k for k, v in _feed_cache.items() if now - v[0] >= 300]:
+            del _feed_cache[old]
+        _feed_cache[key] = (now, result)
+    return result
+
+
+def discover(extra=None, on_batch=None):
     jobs, errors = [], []
     extra = extra or {}
     sources = (
@@ -248,16 +271,21 @@ def discover(extra=None):
     )
     with ThreadPoolExecutor(max_workers=2 if os.getenv("ORBIT_HOSTED") == "1" else 5) as pool:
         tasks = {
-            pool.submit(fetch, b, l): b
+            pool.submit(cached_fetch if on_batch else fetch, b, l): b
             for l, boards in enumerate(sources)
             for b in boards
             if b
         }
-        for future, board in tasks.items():
+        for future in as_completed(tasks):
+            board = tasks[future]
             try:
-                jobs.extend(future.result())
+                batch = future.result()
             except Exception:
                 errors.append(board)
+                continue
+            jobs.extend(batch)
+            if on_batch:
+                on_batch(batch)
     return jobs, errors
 
 

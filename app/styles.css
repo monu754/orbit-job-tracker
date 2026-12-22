@@ -2113,8 +2113,25 @@ header {
 .matchFeedback { display: grid; gap: 9px; }
 .matchFeedback button[aria-pressed="true"] { background: var(--pale); color: var(--green); border-color: var(--green); }
 .mobileApplyBar { display: none; }
+.reviewNotice {
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--green);
+  border-radius: 10px;
+  padding: 12px 15px;
+  background: var(--pale);
+  color: var(--green);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.locationSelect { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.locationSelect > small, .locationSelect > label:only-of-type { grid-column: 1 / -1; }
+.locationSelect select, .locationSelect input { width: 100%; min-width: 0; }
+.locationPreferences { display: grid; gap: 10px; min-width: 0; border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+.locationPreferences legend { font-weight: 600; padding: 0 5px; }
+.locationPreferences > button { justify-self: start; }
 .connectionNotice { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--panel); color: var(--soft); border: 1px solid var(--line); border-radius: 10px; padding: 10px 16px; z-index: 4; width: max-content; max-width: 94%; }
 @media (max-width: 760px) {
+  .locationSelect { grid-template-columns: 1fr; }
   .mobileApplyBar { display: flex; align-items: center; justify-content: space-between; gap: 12px; position: fixed; bottom: 0; left: 0; right: 0; z-index: 4; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--line); box-shadow: 0 -4px 18px #153d3015; }
   .hasMobileApply { padding-bottom: 75px; }
   .desktopApply { display: none; }

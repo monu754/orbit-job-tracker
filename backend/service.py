@@ -158,7 +158,7 @@ def record(db, user, fields, job=None, auto=False, verification=None):
                 )
                 duplicate.fields = {**duplicate.fields, **changes}
                 if recalc:
-                    duplicate.match = assess(user.profile, duplicate.fields)
+                    duplicate.match = assess(user.profile, duplicate.fields, use_semantic=not auto)
             return None
         raise HTTPException(409, "This listing is already in your workspace.")
     if not job:
@@ -174,7 +174,7 @@ def record(db, user, fields, job=None, auto=False, verification=None):
     if any(
         f[k] != old.get(k) for k in ("title", "description", "location", "category")
     ):
-        job.match = assess(user.profile, f)
+        job.match = assess(user.profile, f, use_semantic=not auto)
     db.flush()
     if not auto:
         action = f["status"] if old.get("status") != f["status"] else "Edited"
@@ -203,24 +203,34 @@ def scan(uid):
         with Session() as db:
             settings = discovery_data(db, uid).get("preferences", {})
             extra = settings.get("boards", {})
-        items, errors = discover(extra) if any(extra.values()) else discover()
+        count = 0
+        active = set()
+        received = False
+
+        def publish(items):
+            nonlocal count, received
+            received = True
+            with Session() as db:
+                user = db.get(User, uid)
+                for item in items:
+                    try:
+                        fields = Fields(**{**item, "status": "Discovered"})
+                    except ValueError:
+                        continue
+                    active.add(fingerprint(fields.model_dump()))
+                    check = proof(item, item.get("_checkedAt", time.time())) if item.get("posting") and item.get("feed") else None
+                    if record(db, user, fields, auto=True, verification=check):
+                        count += 1
+                        # Make results visible while slower employer feeds are still running.
+                        if count == 1 or count % 10 == 0:
+                            db.commit()
+                db.commit()
+
+        items, errors = discover(extra, on_batch=publish)
+        if not received:
+            publish(items)
         with Session() as db:
             user = db.get(User, uid)
-            count = 0
-            active = set()
-            for item in items:
-                try:
-                    fields = Fields(**{**item, "status": "Discovered"})
-                except ValueError:
-                    continue
-                active.add(fingerprint(fields.model_dump()))
-                check = (
-                    proof(item, checked_at)
-                    if item.get("posting") and item.get("feed")
-                    else None
-                )
-                if record(db, user, fields, auto=True, verification=check):
-                    count += 1
             checked = set(GREENHOUSE + LEVER + extra.get("greenhouse", []) + extra.get("lever", [])) - set(errors) - {""}
             verified = 0
             expired = 0

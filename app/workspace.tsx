@@ -1,6 +1,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { sectionPath } from "./routes";
+import { LocationSelect } from "./location-select";
+import { FirstSearchNotice } from "./search-notice";
 import { ResumeComparison } from "./comparison";
 import {
   ChevronLeft,
@@ -524,7 +526,7 @@ function CustomAnswers() {
 }
 
 export function Resumes({ section }: { section: string }) {
-  const { d, run, reload, busy } = useApp(),
+  const { d, run, reload, busy, toast } = useApp(),
     [selected, setSelected] = useState(0),
     [p, set] = useState<Profile>(d.profile),
     [review, mark] = useState(false),
@@ -596,9 +598,20 @@ export function Resumes({ section }: { section: string }) {
               e.preventDefault();
               run(async () => {
                 await api("profile", p);
+                if (!d.last && !d.scanning) {
+                  try {
+                    await api("scan", {});
+                  } catch {
+                    await reload();
+                    mark(false);
+                    toast("Profile saved. Start a search from Technical jobs or Sales jobs.");
+                    return;
+                  }
+                }
                 await reload();
                 mark(false);
-              }, "Profile saved and matches recalculated");
+                toast("Profile saved. Your matches are being updated.");
+              });
             }}
           >
             <h2>Candidate profile</h2>
@@ -619,11 +632,11 @@ export function Resumes({ section }: { section: string }) {
             )}
             {uploadButton}
             {review && (
-              <div className="warning">
-                The first readable upload is shown below. Your saved profile
-                stays unchanged until you save these details.
+                <div className="reviewNotice" role="status">
+                  Resume details are ready to review. Check the fields below and save your profile when ready.
               </div>
             )}
+            {!d.last && <FirstSearchNotice />}
             <div className="profileSections">
               {[
                 [
@@ -658,6 +671,9 @@ export function Resumes({ section }: { section: string }) {
                   </summary>
                   <div className="gridFields">
                     {keys.map((k) => {
+                      if (k === "location") return <div className="full" key={k}>
+                        <LocationSelect value={p.location || ""} onChange={location => set({ ...p, location })} />
+                      </div>;
                       const long = index > 0;
                       const props = {
                         value: p[k] || "",

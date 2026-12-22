@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ResumeComparison } from "./comparison";
+import { FirstSearchNotice } from "./search-notice";
 import {
   ArrowUpRight,
   Bookmark,
@@ -374,6 +375,7 @@ export function Jobs({ sales = false }: { sales?: boolean }) {
   const jobs = d.jobs.filter((j) => j.sales === sales && fresh(j));
   return (
     <div className="stack">
+      {!d.last && <FirstSearchNotice />}
       <div className="row wrap">
         <button className="outline" disabled={d.scanning} onClick={scan}>
           <RefreshCw className={d.scanning ? "spin" : ""} />

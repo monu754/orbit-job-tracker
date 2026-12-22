@@ -26,6 +26,7 @@ os.environ.update(
     ORBIT_LOCAL_APPLY="0", GREENHOUSE="", LEVER="", LLM_API_KEY="",
 )
 from backend import discovery, main
+from backend import service
 from backend.db import init, Session, User, ApplicationDefaults
 from backend.hosted import attach
 from backend.service import record, Fields
@@ -42,6 +43,12 @@ def posting(board, lever, single):
     return [item]
 
 discovery.fetch = posting
+def fixture_discovery(extra=None, on_batch=None):
+    if on_batch:
+        on_batch([item])
+    return [item], []
+
+service.discover = fixture_discovery
 main.email_codes.deliver = lambda email, entry: setattr(entry, "ready", True)
 def verify_fixture(email, code):
     # Allow the browser to exercise reset immediately after signup.

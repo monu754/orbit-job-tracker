@@ -87,7 +87,7 @@ def evidence(p):
     ).strip()
 
 
-def assess(p, j):
+def assess(p, j, use_semantic=True):
     desc = j.get("description", "")
     text = j["title"] + "\n" + desc
     cv = evidence(p)
@@ -157,9 +157,11 @@ def assess(p, j):
     fit = None
     score = None
     reason = "Add your resume and a complete description to score this role."
-    if cv and desc.strip():
+    if cv and desc.strip() and not matched:
+        reason = "No recognized skills overlap with your saved profile. Review the description manually."
+    if cv and desc.strip() and matched:
         coverage = len(matched) / len(terms) if terms else 0.5
-        if MODEL.exists():
+        if use_semantic and MODEL.exists():
             fit = float((embed(text) @ embed(cv).T).max(axis=1).mean())
         location = max(0, 10 - city_rank(j.get("location", "")) * 2)
         entry = re.search(
@@ -189,7 +191,7 @@ def assess(p, j):
             + (
                 "MiniLM content similarity"
                 if fit is not None
-                else "Extra keyword weight (model unavailable)"
+                else "Keyword similarity"
             )
             + f" {semantic}/30. Preferred city {location}/10. Entry-level compatibility {experience}/20. Target role {role}/10."
         )

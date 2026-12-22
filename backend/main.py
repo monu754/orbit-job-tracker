@@ -569,7 +569,7 @@ def profile(data: dict[str, str], u=Depends(current), db=Depends(database)):
         )
     u.profile = data
     for j in db.query(Job).filter_by(owner=u.id):
-        j.match = assess(data, j.fields)
+        j.match = assess(data, j.fields, use_semantic=False)
     db.add(Event(owner=u.id, kind="Resume", text="Updated profile and match scores"))
     db.commit()
 

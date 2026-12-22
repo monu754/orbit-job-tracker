@@ -14,6 +14,8 @@ Local desktop installs without an email provider use direct signup and have no e
 
 ## Build your profile
 
+Saving a new profile starts the first search if no scan has completed. The first search may take around five minutes or longer when a feed is slow. Results appear as individual feeds finish. Choose a state and city in the profile or discovery preferences, or use **Other location** for a location outside the list.
+
 Open **My resumes** and select one or more text-based PDF or DOCX files. Each file can be up to 8 MB. Use OCR on image scans before upload. Review the first readable file and choose **Save profile & recalculate** only when you want to replace the active profile. The other uploads remain available for comparison. Check names, links, dates, degree, skills, bullet breaks and section headings.
 
 In **My resumes**, keep the source files you want to compare, such as an engineering resume and a sales resume. Review the active profile before using it for matching or autofill. Uploading another version does not make its contact details the source of your application answers.
@@ -62,12 +64,14 @@ A failed feed check hides affected openings from recommendations until the next 
 
 ## Understanding the scores
 
+Discovery and profile updates use keyword similarity for faster results. Resume comparisons can use the optional local MiniLM model.
+
 **Job match** estimates how well an opening fits your active profile. When the optional MiniLM model is available, Orbit compares chunks of the posting with resume evidence locally.
 
 | Factor | Points |
 | --- | ---: |
 | Keyword coverage | 30 |
-| Semantic similarity | 30 |
+| Keyword similarity in discovery | 30 |
 | Junior suitability | 20 |
 | Location | 10 |
 | Role preference | 10 |

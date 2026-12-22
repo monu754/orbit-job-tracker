@@ -228,7 +228,7 @@ export function schedule(d: Data) {
 }
 export function rank(j: Job) {
   return (
-    (j.match.score || 0) +
+    (j.match.score ?? -50) +
     (/intern|new grad|entry.level|fresher|graduate/i.test(j.title) ? 24 : 0) +
     (j.sales ||
     /software|backend|python|solutions|machine learning|\bai\b|pre.sales|product engineer|forward deployed|\bsde\b/i.test(
@@ -244,7 +244,10 @@ export function rank(j: Job) {
 export function personalRank(j: Job, d: Data) {
   const p = d.preferences;
   const location = j.location.toLowerCase();
-  const preferredCity = p?.locations?.some((c) => location.includes(c.toLowerCase()));
+  const preferredCity = p?.locations?.some((c) => {
+    const normalized = c.toLowerCase().replace(/, india$/, "");
+    return location.includes(normalized) || location.includes(normalized.split(",")[0].trim());
+  });
   const preferredRole = p?.roles === (j.sales ? "sales" : "technical");
   const feedback = d.matchFeedback?.[String(j.id)];
   return rank(j) + (preferredCity ? 12 : 0) + (preferredRole ? 8 : 0) +

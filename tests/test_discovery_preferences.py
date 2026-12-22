@@ -1,10 +1,42 @@
 import unittest
+import threading
 from unittest.mock import patch
 
 from backend.discovery import discover
+from backend.matching import assess
 
 
 class DiscoveryPreferencesTest(unittest.TestCase):
+    @patch("backend.discovery.cached_fetch")
+    @patch("backend.discovery.LEVER", [])
+    @patch("backend.discovery.GREENHOUSE", ["slow", "fast"])
+    def test_results_publish_before_all_feeds_finish(self, fetch):
+        published = threading.Event()
+        def read(board, lever):
+            if board == "slow":
+                self.assertTrue(published.wait(3))
+            return [{"company": board}]
+        fetch.side_effect = read
+        batches = []
+        def publish(batch):
+            batches.extend(batch)
+            published.set()
+        jobs, errors = discover(on_batch=publish)
+        self.assertEqual(errors, [])
+        self.assertEqual(batches[0]["company"], "fast")
+        self.assertEqual(len(jobs), 2)
+
+    @patch("backend.matching.model")
+    def test_fast_scoring_skips_model(self, model):
+        result = assess({"skills": "Python SQL"}, {"title": "Software Intern", "description": "Python and SQL", "location": "Pune"}, use_semantic=False)
+        self.assertIsNotNone(result["score"])
+        model.assert_not_called()
+
+    def test_no_supported_overlap_is_unscored(self):
+        result = assess({"skills": "Python SQL"}, {"title": "Designer", "description": "Visual design and typography"}, use_semantic=False)
+        self.assertIsNone(result["score"])
+        self.assertEqual(result["matched"], [])
+
     @patch("backend.discovery.fetch")
     @patch("backend.discovery.LEVER", ["default-lever"])
     @patch("backend.discovery.GREENHOUSE", ["default-board"])
