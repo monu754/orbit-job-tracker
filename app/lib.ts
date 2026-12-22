@@ -178,24 +178,62 @@ export const labels = [
   "Response rate",
 ];
 export function agenda(d: Data) {
-  return d.jobs
-    .flatMap((j) => {
-      if (["Withdrawn", "Rejected", "Offer"].includes(j.status)) return [];
-      const auto =
-        j.applied &&
-        j.status === "Applied" &&
-        !responded(j, d) &&
-        !d.events.some((e) => e.job === j.id && e.kind === "Follow-up sent");
-      return [
-        ["Deadline", j.applied || expired(j) ? "" : j.deadline],
-        ["Interview", j.interview],
-        ["Assessment", j.assessment],
-        ["Follow-up", j.followup || (auto ? offset(7, j.applied) : "")],
-      ]
-        .filter((a) => a[1])
-        .map(([kind, date]) => ({ kind, date, j }));
-    })
-    .sort((a, b) => a.date.localeCompare(b.date));
+  const entries: {
+    kind: string;
+    date: string;
+    j: Job;
+    key: string;
+    detail?: string;
+  }[] = [];
+  for (const j of d.jobs) {
+    const terminal = ["Withdrawn", "Rejected", "Offer"].includes(j.status);
+    const auto =
+      j.applied &&
+      j.status === "Applied" &&
+      !responded(j, d) &&
+      !d.events.some((e) => e.job === j.id && e.kind === "Follow-up sent");
+    const scheduled = terminal
+      ? []
+      : [
+          ["Deadline", j.applied || expired(j) ? "" : j.deadline],
+          ["Interview", j.interview],
+          ["Assessment", j.assessment],
+          ["Follow-up", j.followup || (auto ? offset(7, j.applied) : "")],
+        ];
+    for (const [kind, date] of scheduled) {
+      if (date)
+        entries.push({ kind, date, j, key: "scheduled-" + j.id + "-" + kind });
+    }
+    if (j.applied)
+      entries.push({
+        kind: "Applied",
+        date: j.applied,
+        j,
+        key: "applied-" + j.id,
+      });
+    for (const event of d.events.filter((e) => e.job === j.id)) {
+      if (["Discovery", "Resume"].includes(event.kind)) continue;
+      const action =
+        event.kind === "Application"
+          ? event.text.split(" · ")[0]
+          : event.kind === "Application preparation"
+            ? "Application started"
+            : event.kind;
+      if (action === "Applied" && j.applied) continue;
+      const timestamp = new Date(event.created);
+      if (Number.isNaN(timestamp.getTime())) continue;
+      entries.push({
+        kind: action === "Edited" ? "Application updated" : action,
+        date: day(timestamp),
+        j,
+        key: "activity-" + event.id,
+        detail: event.text,
+      });
+    }
+  }
+  return entries.sort(
+    (a, b) => a.date.localeCompare(b.date) || a.key.localeCompare(b.key),
+  );
 }
 export function rank(j: Job) {
   return (

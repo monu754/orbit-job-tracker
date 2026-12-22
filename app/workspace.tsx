@@ -157,7 +157,11 @@ export function Calendar() {
                 {all
                   .filter((a) => a.date.startsWith(key))
                   .map((a) => (
-                    <button key={a.kind + a.j.id} onClick={() => open(a.j)}>
+                    <button
+                      key={a.key}
+                      title={a.detail || a.j.title}
+                      onClick={() => open(a.j)}
+                    >
                       {a.kind} · {a.j.company}
                     </button>
                   ))}
@@ -169,15 +173,17 @@ export function Calendar() {
       <section className="panel pad">
         <h2>Agenda</h2>
         <p>
-          Follow-up reminders appear seven days after applying when no response
-          or follow-up is logged. Edit a job to set specific dates.
+          Application starts, submissions, stage changes and logged interactions
+          appear on the day they occur. Follow-up reminders appear seven days
+          after applying when no response or follow-up is logged.
         </p>
         {all
           .filter((a) => a.date.startsWith(day(first).slice(0, 7)))
           .map((a) => (
             <button
               className="event"
-              key={a.kind + a.j.id}
+              key={a.key}
+              title={a.detail || a.j.title}
               onClick={() => open(a.j)}
             >
               {a.date.replace("T", " ")} · {a.kind} · {a.j.company}

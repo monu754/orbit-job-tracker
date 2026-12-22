@@ -485,11 +485,7 @@ function Overview() {
             <Week />
             {next.length ? (
               next.slice(0, 3).map((a) => (
-                <button
-                  key={a.j.id + a.kind}
-                  className="event"
-                  onClick={() => open(a.j)}
-                >
+                <button key={a.key} className="event" onClick={() => open(a.j)}>
                   {fmt(a.date)} · {a.kind} · {a.j.company}
                 </button>
               ))
