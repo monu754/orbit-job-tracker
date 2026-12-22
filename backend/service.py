@@ -8,7 +8,8 @@ from urllib.parse import parse_qs, urlsplit
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from .db import DiscoverySettings, Event, Job, Session, User
+from .db import Event, Job, Session, User
+from .answers import discovery_data
 from .discovery import GREENHOUSE, LEVER, discover, url_ok
 from .matching import assess
 from .verification import TTL, proof, same_post, status
@@ -200,8 +201,8 @@ def scan(uid):
     try:
         checked_at = time.time()
         with Session() as db:
-            settings = db.get(DiscoverySettings, uid)
-            extra = (settings.preferences or {}).get("boards", {}) if settings else {}
+            settings = discovery_data(db, uid).get("preferences", {})
+            extra = settings.get("boards", {})
         items, errors = discover(extra) if any(extra.values()) else discover()
         with Session() as db:
             user = db.get(User, uid)

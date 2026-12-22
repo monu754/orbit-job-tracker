@@ -1,4 +1,5 @@
 import os
+import json
 from datetime import datetime, timezone
 
 from dotenv import load_dotenv
@@ -12,6 +13,8 @@ from sqlalchemy import (
     String,
     UniqueConstraint,
     create_engine,
+    inspect,
+    text,
 )
 from sqlalchemy.orm import declarative_base, sessionmaker
 
@@ -42,13 +45,6 @@ class ApplicationDefaults(Base):
     __tablename__ = "application_defaults"
     owner = Column(ForeignKey("users.id"), primary_key=True)
     answers = Column(JSON, default=dict, nullable=False)
-
-
-class DiscoverySettings(Base):
-    __tablename__ = "discovery_settings"
-    owner = Column(ForeignKey("users.id"), primary_key=True)
-    preferences = Column(JSON, default=dict, nullable=False)
-    feedback = Column(JSON, default=dict, nullable=False)
 
 
 class Login(Base):
@@ -108,6 +104,22 @@ class Event(Base):
 
 def init():
     Base.metadata.create_all(engine)
+    # Preserve preferences from installations that ran the earlier release.
+    if inspect(engine).has_table("discovery_settings"):
+        with Session.begin() as db:
+            for owner, preferences, feedback in db.execute(text(
+                "SELECT owner, preferences, feedback FROM discovery_settings"
+            )):
+                row = db.get(ApplicationDefaults, owner)
+                answers = dict(row.answers or {}) if row else {}
+                if "_discovery" in answers:
+                    continue
+                decode = lambda value: json.loads(value) if isinstance(value, str) else (value or {})
+                answers["_discovery"] = dict(preferences=decode(preferences), feedback=decode(feedback))
+                if row:
+                    row.answers = answers
+                else:
+                    db.add(ApplicationDefaults(owner=owner, answers=answers))
 
 
 def database():

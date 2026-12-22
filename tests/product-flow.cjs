@@ -58,6 +58,12 @@ const server = spawn(process.env.ORBIT_TEST_PYTHON || 'python', ['-m', 'tests.ho
     await page.reload();
     assert.equal(await page.getByLabel('Preferred roles').inputValue(), 'sales');
     assert.equal(await page.getByLabel('Preferred locations').inputValue(), 'Pune, Remote');
+    const answers = await context.request.post(origin + '/api/autofill', {
+      headers: { 'X-Orbit': '1', Origin: origin }, data: { cgpa: '8.5' },
+    });
+    assert(answers.ok(), 'Save application answers');
+    await page.reload();
+    assert.equal(await page.getByLabel('Preferred roles').inputValue(), 'sales');
     await page.getByRole('link', { name: 'Overview' }).click();
     if (process.env.ORBIT_TEST_SCREENSHOT) await page.screenshot({ path: process.env.ORBIT_TEST_SCREENSHOT, fullPage: true });
     await page.getByRole('button', { name: /Upload a resume/ }).click();

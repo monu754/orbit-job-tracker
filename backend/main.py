@@ -25,13 +25,12 @@ from pydantic import BaseModel, Field
 from sqlalchemy.exc import IntegrityError
 
 from . import email_codes
-from .answers import Answers, application_profile, defaults
+from .answers import Answers, application_profile, defaults, discovery_data, save_discovery
 from .apply import application_data, destination, launch, progress
 from .assistant import classify_sections
 from .comparison import compare
 from .db import (
     ApplicationDefaults,
-    DiscoverySettings,
     Event,
     Job,
     Login,
@@ -245,10 +244,10 @@ def state(u=Depends(current), db=Depends(database)):
     def rows(table):
         return db.query(table).filter_by(owner=u.id).order_by(table.id.desc())
 
-    discovery = db.get(DiscoverySettings, u.id)
+    discovery = discovery_data(db, u.id)
     return dict(
-        preferences=(discovery.preferences or {}) if discovery else {},
-        matchFeedback=(discovery.feedback or {}) if discovery else {},
+        preferences=discovery.get("preferences", {}),
+        matchFeedback=discovery.get("feedback", {}),
         email=u.email,
         profile=u.profile,
         auto=bool(u.auto),
@@ -322,7 +321,11 @@ def save_defaults(data: Answers, u=Depends(current), db=Depends(database)):
         validated = Answers.model_validate(merged)
     except ValueError:
         raise HTTPException(422, "Check the grade and scale before saving.")
-    db.merge(ApplicationDefaults(owner=u.id, answers=validated.model_dump()))
+    discovery = discovery_data(db, u.id)
+    values = validated.model_dump()
+    if discovery:
+        values["_discovery"] = discovery
+    db.merge(ApplicationDefaults(owner=u.id, answers=values))
     db.commit()
 
 
@@ -534,11 +537,8 @@ def discovery_preferences(data: DiscoveryPreferences, u=Depends(current), db=Dep
         if any(not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", b) for b in boards):
             raise HTTPException(422, "Use board identifiers containing letters, numbers, hyphens or underscores.")
         values["boards"][provider] = list(dict.fromkeys(boards))
-    row = db.get(DiscoverySettings, u.id)
-    if not row:
-        row = DiscoverySettings(owner=u.id, feedback={})
-        db.add(row)
-    row.preferences = values
+    saved = discovery_data(db, u.id)
+    save_discovery(db, u.id, {**saved, "preferences": values})
     db.commit()
     return values
 
@@ -546,16 +546,13 @@ def discovery_preferences(data: DiscoveryPreferences, u=Depends(current), db=Dep
 @app.post("/api/jobs/{id}/feedback")
 def match_feedback(id: int, value: Literal["helpful", "not-helpful", "clear"], u=Depends(current), db=Depends(database)):
     owned(db, Job, id, u)
-    row = db.get(DiscoverySettings, u.id)
-    if not row:
-        row = DiscoverySettings(owner=u.id, preferences={})
-        db.add(row)
-    feedback = dict(row.feedback or {})
+    saved = discovery_data(db, u.id)
+    feedback = dict(saved.get("feedback", {}))
     if value == "clear":
         feedback.pop(str(id), None)
     else:
         feedback[str(id)] = value
-    row.feedback = feedback
+    save_discovery(db, u.id, {**saved, "feedback": feedback})
     db.commit()
     return {"value": value}
 

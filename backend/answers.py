@@ -53,7 +53,22 @@ class Answers(BaseModel):
 
 def defaults(db, user):
     saved = db.get(ApplicationDefaults, user.id)
-    return Answers.model_validate(saved.answers if saved else {}).model_dump()
+    values = dict(saved.answers or {}) if saved else {}
+    values.pop("_discovery", None)
+    return Answers.model_validate(values).model_dump()
+
+
+def discovery_data(db, owner):
+    saved = db.get(ApplicationDefaults, owner)
+    return dict((saved.answers or {}).get("_discovery", {})) if saved else {}
+
+
+def save_discovery(db, owner, value):
+    saved = db.get(ApplicationDefaults, owner)
+    if not saved:
+        saved = ApplicationDefaults(owner=owner, answers={})
+        db.add(saved)
+    saved.answers = {**(saved.answers or {}), "_discovery": value}
 
 
 def application_profile(profile, answers, location, verification=None):
