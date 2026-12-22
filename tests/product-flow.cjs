@@ -1,0 +1,57 @@
+const { chromium } = require('playwright');
+const { spawn } = require('node:child_process');
+const fs = require('node:fs');
+const path = require('node:path');
+const os = require('node:os');
+const assert = require('node:assert/strict');
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orbit-apply-flow-'));
+const origin = 'http://127.0.0.1:18012';
+const server = spawn(process.env.ORBIT_TEST_PYTHON || 'python', ['-m', 'tests.hosted_fixture', dir, 'out'], { stdio: 'ignore' });
+(async () => {
+  let browser;
+  try {
+    let ready = false;
+    for (let i = 0; i < 100; i++) {
+      if (await fetch(origin + '/healthz').then(r => r.ok).catch(() => false)) { ready = true; break; }
+      await new Promise(r => setTimeout(r, 200));
+    }
+    assert(ready, 'Fixture started');
+    browser = await chromium.launch({ executablePath: process.env.ORBIT_TEST_CHROME || undefined, headless: true });
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    const login = await context.request.post(origin + '/api/auth/login', { headers: { 'X-Orbit': '1', Origin: origin }, data: { email: 'test@example.org', password: 'fixture-password' } });
+    assert(login.ok(), 'Fixture login');
+    await page.goto(origin);
+    await page.getByRole('heading', { name: 'Set up your job search' }).waitFor();
+    if (process.env.ORBIT_TEST_SCREENSHOT) await page.screenshot({ path: process.env.ORBIT_TEST_SCREENSHOT, fullPage: true });
+    await page.getByRole('button', { name: /Upload a resume/ }).click();
+    await page.getByRole('heading', { name: 'Resume library' }).first().waitFor();
+    await page.getByRole('link', { name: 'Technical jobs' }).click();
+    await page.getByText('Software Engineering Intern', { exact: true }).first().waitFor();
+    await page.getByPlaceholder('Search jobs or companies').fill('nothing-matches');
+    await page.getByText('No jobs match these filters').waitFor();
+    await page.getByRole('button', { name: 'Clear filters' }).click();
+    await page.getByText('Software Engineering Intern', { exact: true }).first().waitFor();
+    await page.locator('.boardDirectory > summary').click();
+    await page.getByLabel('Board keywords').waitFor();
+    await page.getByText('Software Engineering Intern', { exact: true }).first().click();
+    await page.getByText('Build and test Python and SQL services.', { exact: false }).first().waitFor();
+    await page.getByRole('button', { name: 'More tools' }).click();
+    await page.getByRole('link', { name: 'Analytics' }).click();
+    await page.getByRole('heading', { name: 'Analytics' }).first().waitFor();
+    await page.getByRole('link', { name: 'Calendar' }).click();
+    await page.getByRole('heading', { name: 'Calendar' }).first().waitFor();
+    const mobile = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true });
+    await mobile.addCookies(await context.cookies());
+    const small = await mobile.newPage();
+    small.on('pageerror', e => errors.push(e.message));
+    await small.goto(origin);
+    await small.getByRole('button', { name: 'Menu' }).click();
+    await small.getByRole('link', { name: 'Sales jobs' }).click();
+    await small.getByText('No verified sales roles yet').waitFor();
+    assert.deepEqual(errors, [], 'No browser runtime errors');
+    console.log('Product flow passed: onboarding, resume navigation, job search, directory, details, tools, calendar, mobile empty state.');
+  } finally { if (browser) await browser.close(); server.kill(); }
+})().catch(e => { console.error(e); process.exitCode = 1; });

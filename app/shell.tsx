@@ -71,8 +71,8 @@ const nav = [
   ["Sales jobs", Handshake],
   ["Applications", PanelsTopLeft],
   ["Applied jobs", Send],
-  ["Expired", Archive],
   ["Calendar", CalendarDays],
+  ["Expired", Archive],
   ["Analytics", ChartNoAxesCombined],
   ["Activity", History],
   ["Settings", Settings],
@@ -342,7 +342,7 @@ function Login({ onSuccess }: { onSuccess: () => Promise<void> }) {
   );
 }
 function Overview() {
-  const { d, go, open, modal } = useApp();
+  const { d, go, open, scan } = useApp();
   const [sales, setSales] = useState(false);
   const destination = sales ? "Sales jobs" : "Technical jobs";
   const name = d.profile.name?.split(" ")[0],
@@ -350,7 +350,7 @@ function Overview() {
   const picks = d.jobs
     .filter(
       (j) =>
-        j.status === "Discovered" &&
+        ["Discovered", "Saved"].includes(j.status) &&
         fresh(j) &&
         !j.match.risk &&
         j.sales === sales &&
@@ -361,6 +361,12 @@ function Overview() {
   const next = schedule(d).filter(
     (a) => a.date >= day() || a.kind === "Follow-up",
   );
+  const setup = [
+    { title: "Add your profile", done: !!d.profile.name, page: "My resumes" },
+    { title: "Upload a resume", done: !!d.resumes.length, page: "Resume library" },
+    { title: "Find your first job", done: d.jobs.some(fresh), page: "Technical jobs" },
+  ];
+  const completed = setup.filter((step) => step.done).length;
   return (
     <div className="overviewPage">
       <section className="hero">
@@ -382,7 +388,7 @@ function Overview() {
             "Upload your resume to start matching with jobs."
           ) : picks.length ? (
             <>
-              {picks.length} {sales ? "sales" : "technical"} roles to explore
+              {picks.length} {sales ? "sales" : "technical"} {picks.length === 1 ? "role" : "roles"} to explore
               based on your profile and preferences.
             </>
           ) : (
@@ -390,19 +396,39 @@ function Overview() {
           )}
         </p>
         <div className="row">
-          <button className="primary" onClick={() => open({}, true)}>
-            <Plus />
-            Add application
+          <button className="primary" onClick={() => go(!name ? "My resumes" : !d.resumes.length ? "Resume library" : destination)}>
+            <Compass />
+            {!name ? "Set up profile" : !d.resumes.length ? "Upload resume" : "Explore jobs"}
           </button>
           <button
             className="white"
-            onClick={() => go(name ? destination : "My resumes")}
+            onClick={() => name && d.resumes.length ? open({}, true) : go(destination)}
           >
-            {name ? destination : "Add resume"}
+            {name && d.resumes.length ? "Add application" : "Explore jobs"}
             <ArrowUpRight />
           </button>
         </div>
       </section>
+      {completed < setup.length && (
+        <section className="panel pad setupPanel" aria-label="Getting started">
+          <div className="panelTitle">
+            <div>
+              <div className="setupEyebrow">Getting started</div>
+              <h2>Set up your job search</h2>
+            </div>
+            <span className="score">{completed} of {setup.length} complete</span>
+          </div>
+          <div className="setupSteps">
+            {setup.map((step, i) => (
+              <button key={step.title} onClick={() => go(step.page)}>
+                <i className={step.done ? "complete" : ""}>{step.done ? <Check /> : i + 1}</i>
+                <span>{step.title}<small>{step.done ? "Completed" : "Open step"}</small></span>
+                <ChevronRight />
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
       <div className="sectionTitle">
         <h2>Search overview</h2>
         <button className="link" onClick={() => go("Analytics")}>
@@ -464,10 +490,11 @@ function Overview() {
           ) : (
             <div className="empty">
               <Compass />
-              No new early-career matches in this section.
-              <button className="link" onClick={() => go(destination)}>
-                Explore
-              </button>
+              <div>No recommendations yet.<small>Refresh employer feeds or explore all available roles.</small></div>
+              <div className="row wrap">
+                <button className="outline" disabled={d.scanning} onClick={scan}>Refresh feeds</button>
+                <button className="link" onClick={() => go(destination)}>Explore jobs <ArrowRight /></button>
+              </div>
             </div>
           )}
         </section>
@@ -620,11 +647,15 @@ export default function Shell({
     [dark, setDark] = useState(false),
     [menu, setMenu] = useState(false),
     [query, setQuery] = useState(""),
+    [moreNav, setMoreNav] = useState(["Expired", "Analytics", "Activity", "Settings"].includes(initialPage)),
     [collapsed, collapse] = useState(false);
   const dlg = useRef<HTMLDialogElement>(null);
   const [routeJob, setRouteJob] = useState<number | null>(null);
   const [disconnected, setDisconnected] = useState(false);
   const stateRequest = useRef(0);
+  useEffect(() => {
+    if (["Expired", "Analytics", "Activity", "Settings"].includes(page)) setMoreNav(true);
+  }, [page]);
   async function reload() {
     const id = ++stateRequest.current;
     try {
@@ -809,9 +840,18 @@ export default function Shell({
         <aside className={menu ? "show" : ""}>
           <Brand />
           <nav className="sidebarNav" aria-label="Workspace">
-            {nav.map(([s, Icon]) => (
+            {nav.map(([s, Icon]) => {
+              const secondary = ["Expired", "Analytics", "Activity", "Settings"].includes(s);
+              const showMore = moreNav;
+              return (
               <div key={s}>
-                {["Overview", "Technical jobs", "Activity"].includes(s) && (
+                {s === "Expired" && (
+                  <button className="moreNav" aria-expanded={showMore} onClick={() => setMoreNav(!showMore)}>
+                    <span>More tools</span><ChevronRight className={showMore ? "expanded" : ""} />
+                  </button>
+                )}
+                {(!secondary || showMore) && <>
+                {["Overview", "Technical jobs"].includes(s) && (
                   <small>
                     {s === "Overview"
                       ? "Workspace"
@@ -850,8 +890,10 @@ export default function Shell({
                   )}
                   {s === "Expired" && <b>{d.jobs.filter(expired).length}</b>}
                 </Link>
+                </>}
               </div>
-            ))}
+              );
+            })}
           </nav>
           <div className="bottom">
             <button

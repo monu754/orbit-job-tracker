@@ -55,7 +55,7 @@ class HostedTest(unittest.TestCase):
                 app.dependency_overrides[require_account] = lambda: True
                 with zipfile.ZipFile(io.BytesIO(client.get("/api/extension").content)) as z:
                     config = json.loads(z.read("manifest.json"))
-                    self.assertEqual(config["version"], "4.1.0")
+                    self.assertEqual(config["version"], "4.2.0")
                     self.assertNotIn("content_scripts",config)
                     self.assertNotIn("background",config)
                     self.assertEqual(set(config["permissions"]),{"activeTab","scripting"})

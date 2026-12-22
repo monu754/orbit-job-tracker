@@ -6,7 +6,8 @@
     "build": "next build --webpack",
     "start": "next start --hostname 127.0.0.1",
     "api": "python -m uvicorn backend.main:app --host 127.0.0.1 --port 8010",
-    "test": "python -m unittest discover -s tests"
+    "test": "python -m unittest discover -s tests",
+    "test:ui": "node tests/product-flow.cjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.2",

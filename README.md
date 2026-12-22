@@ -84,6 +84,8 @@ The launcher starts both servers, opens the browser and stops both when you pres
 
 ## Search and review resumes
 
+The overview guides new users through profile setup, resume upload and job discovery. The sidebar keeps daily workflows visible and groups secondary pages under **More tools**. Job listings show available pay, matching skills and deadlines. The external board directory is expandable below the results.
+
 1. Choose **Technical jobs** or **Sales jobs**. **Refresh feeds** checks public employer listings through Greenhouse and Lever. The default list now includes Datadog, Druva, Everpure (the purestorage board), HackerRank, Anthropic, Sumo Logic, Paytm and JumpCloud. Use **Search other job boards** for 20 external sites. Expand **Browse 10 more sites** for boards that require you to paste the keywords yourself. Confirm the employer posting before using **Import URL**. External results stay separate from the verified feed.
 2. Open a saved job and select **Resume advice**. Orbit ranks your original uploads against the job description and suggests changes you can make. Edit your chosen file and upload it in **Resume library** when ready.
 3. In hosted Orbit, **Apply** opens the employer site in a new tab. For optional autofill, [install the Chrome extension](docs/USER_GUIDE.md#hosted-orbit) and keep Orbit signed in. Check the site and account, select the field groups, and optionally choose an uploaded resume. **Start filling** is the only action that writes to the form. Review any missing answers before submitting.
@@ -131,6 +133,21 @@ The interface uses React, TypeScript, Tailwind CSS and Recharts. SQLAlchemy stor
 Hosted Orbit retries temporary gateway errors on return visits in supported browsers. The first visit after a free server goes idle can take about a minute. Wait and reload once if the hosting provider shows an error before the app opens. The recovery worker stores no account data and never replays form submissions.
 
 ## Privacy and project documentation
+
+### Verify the interface locally
+
+Run the Python tests with the project virtual environment activated, then build the hosted interface and run the browser smoke test. The browser test uses a temporary synthetic workspace on port 18012 and does not submit applications.
+
+```powershell
+python -m unittest discover -s tests
+$env:NEXT_PUBLIC_ORBIT_HOSTED='1'
+npm run build
+npx playwright install chromium
+npm run test:ui
+Remove-Item Env:NEXT_PUBLIC_ORBIT_HOSTED
+```
+
+Set `ORBIT_TEST_PYTHON` to a Python executable if needed. Set `ORBIT_TEST_CHROME` to a Chrome executable to use an existing installation. On macOS or Linux, export the build variable before building and unset it afterward. The smoke test covers onboarding, navigation, search, job details, secondary tools and mobile navigation.
 
 Keep `.env`, `orbit.db`, uploaded files and exported backups private. The database and exports can contain readable personal information. Use the [backup instructions](docs/USER_GUIDE.md#backup-and-restore) before moving or updating an installation.
 

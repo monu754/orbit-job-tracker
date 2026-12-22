@@ -1935,3 +1935,82 @@ header {
     padding: 12px;
   }
 }
+/* Getting started and discovery */
+.setupPanel { margin-top: 16px; }
+.setupPanel .panelTitle {
+  padding: 0 0 14px;
+  border: 0;
+  min-height: 0;
+}
+.setupEyebrow {
+  color: var(--green);
+  font-size: 12px;
+  font-weight: 650;
+  margin-bottom: 4px;
+}
+.setupSteps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.setupSteps button {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.setupSteps button:hover { background: var(--pale); }
+.setupSteps button > i {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--bg);
+  color: var(--green);
+  font-style: normal;
+}
+.setupSteps button > i.complete { background: var(--pale); }
+.setupSteps button > span { flex: 1; }
+.setupSteps small, .overviewPage .empty small { display: block; margin-top: 4px; }
+.sidebarNav .moreNav {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  padding: 11px 13px;
+  color: #b0c8bf;
+  font-size: 13px;
+}
+.moreNav .expanded { transform: rotate(90deg); }
+.compact .moreNav span { display: none; }
+.boardDirectory { display: block !important; }
+.boardDirectory > summary {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  cursor: pointer;
+  font-weight: 650;
+  color: var(--green);
+}
+.boardDirectory[open] > summary { margin-bottom: 18px; }
+.boardDirectory .queryBox, .boardDirectory .boardLinks, .boardDirectory .siteDirectory { margin-top: 12px; }
+.jobMain .jobHighlights {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+  margin-top: 6px;
+  color: var(--green);
+  font-size: 12px;
+}
+.jobHighlights > span { white-space: normal; }
+.jobEmpty { display: grid; justify-items: start; gap: 10px; }
+.jobEmpty > svg { color: var(--green); }
+.resultEmpty { flex-direction: column; }
+@media (max-width: 760px) {
+  .setupSteps { grid-template-columns: 1fr; }
+  .overviewPage .empty { flex-wrap: wrap; }
+}

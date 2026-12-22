@@ -90,6 +90,13 @@ export function Rows({ jobs }: { jobs: Job[] }) {
                       ? " · Deadline " + fmt(j.deadline)
                       : "")}
               </small>
+              {!expired(j) && (
+                <span className="jobHighlights">
+                  {j.salary && <span>{j.salary}</span>}
+                  {!!j.match.matched.length && <span>Skills: {j.match.matched.slice(0, 3).join(", ")}</span>}
+                  {j.deadline && <span>Deadline {fmt(j.deadline)}</span>}
+                </span>
+              )}
             </div>
             <span
               className={
@@ -198,8 +205,8 @@ function BoardSearch({ sales }: { sales: boolean }) {
     );
   }
   return (
-    <section className="panel pad boards">
-      <h2>Search other job boards</h2>
+    <details className="panel pad boards boardDirectory">
+      <summary><Search /> Search other job boards</summary>
       <p>
         Open a search in a new tab. Check the employer’s posting, then use
         Import URL to save it.
@@ -241,7 +248,7 @@ function BoardSearch({ sales }: { sales: boolean }) {
         <p>Use Copy above to paste your keywords into these sites.</p>
         <div className="browseLinks">{browse.map(board)}</div>
       </details>
-    </section>
+    </details>
   );
 }
 function Filters({
@@ -350,7 +357,13 @@ function Filters({
           </button>
         </div>
       )}
-      <Rows jobs={list} />
+      {list.length ? <Rows jobs={list} /> : (
+        <div className="empty resultEmpty">
+          <Search />
+          <strong>No jobs match these filters</strong>
+          <button className="outline" onClick={() => set({})}>Clear filters</button>
+        </div>
+      )}
     </div>
   );
 }
@@ -390,7 +403,6 @@ export function Jobs({ sales = false }: { sales?: boolean }) {
             : ""}
         </button>
       </small>
-      <BoardSearch key={sales ? "sales" : "tech"} sales={sales} />
       {sales && (
         <p>
           Sales development, account executives, business development, technical
@@ -398,7 +410,18 @@ export function Jobs({ sales = false }: { sales?: boolean }) {
           applying.
         </p>
       )}
-      <Filters jobs={jobs} />
+      {jobs.length ? <Filters jobs={jobs} /> : (
+        <section className="panel pad jobEmpty">
+          <BriefcaseBusiness />
+          <h2>No verified {sales ? "sales" : "technical"} roles yet</h2>
+          <p>Refresh employer feeds or import a job link to get started.</p>
+          <div className="row wrap">
+            <button className="primary" disabled={d.scanning} onClick={scan}><RefreshCw /> Refresh feeds</button>
+            <button className="outline" onClick={() => open({}, true)}><Link /> Import URL</button>
+          </div>
+        </section>
+      )}
+      <BoardSearch key={sales ? "sales" : "tech"} sales={sales} />
     </div>
   );
 }
