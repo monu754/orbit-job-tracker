@@ -115,14 +115,18 @@ Use **Mark as applied** in the job details after sending the form yourself. **Ap
 
 ```mermaid
 flowchart LR
-    User[Applicant] --> UI[Next.js on port 3000]
-    UI -->|/api| API[FastAPI on port 8010]
-    API <--> DB[(SQLite or PostgreSQL)]
-    API -->|Public postings| Boards[Greenhouse and Lever]
-    API --> Match[Local scoring and PDF generation]
-    API -->|Optional, per-use consent| Cloud[Cloud drafting service]
-    API -->|Optional desktop Apply| Browser[Chromium for manual review]
+    applicant["Applicant"] --> web["Orbit web app"]
+    web --> api["Orbit API"]
+    api --> database[("Workspace database")]
+    api --> feeds["Verified employer feeds"]
+    feeds --> api
+    api --> matches["Job matching and resume advice"]
+    api --> letters["Cover letter draft"]
+    web --> review["Application review"]
+    review --> employer["Employer application page"]
 ```
+
+**Flow:** The applicant uses Orbit to search employer feeds, review job matches and resume advice, and prepare a cover letter. Orbit stores workspace data in the configured database. The applicant reviews the employer form and controls submission.
 
 The interface uses React, TypeScript, Tailwind CSS and Recharts. SQLAlchemy stores account data, job history and documents. Optional MiniLM inference runs locally through ONNX Runtime. Read [how scores are calculated](docs/USER_GUIDE.md#understanding-the-scores) before interpreting a match as an eligibility decision.
 
