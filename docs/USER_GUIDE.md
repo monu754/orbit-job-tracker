@@ -21,7 +21,7 @@ In **My resumes**, keep the source files you want to compare, such as an enginee
 ## Find and track jobs
 
 1. Open **Technical jobs** or **Sales jobs** and choose **Refresh feeds**. The app searches configured public Greenhouse and Lever boards for relevant India openings. Configure comma-separated board names with `GREENHOUSE` and `LEVER` in `.env`. Restart after changing settings. Pay stays undisclosed when the employer gives no figure.
-2. Edit **Board keywords** for HiringCafe, Glassdoor, LinkedIn, Indeed, Naukri or Foundit. For Wellfound, Internshala, Cutshort and YC Startups, choose **Copy** and paste the keywords on the site. Some boards may reset filters or require sign-in. Use **Import URL** with the employer link. Enter the description and details manually for unsupported sites. Only supported employer feeds can verify an opening automatically.
+2. Edit **Board keywords** to search HiringCafe, Glassdoor, LinkedIn, Indeed, Naukri, Foundit, Shine, TimesJobs, Google Careers or Amazon Jobs. For Wellfound, Internshala, Cutshort, YC Startups, Unstop, Freshersworld, Apna, Weekday, Hirist or iimjobs, choose **Copy**, expand **Browse 10 more sites** and paste the keywords on the site. Some sites reset filters or require sign-in. Use **Import URL** with the employer link. Enter the description and details manually for unsupported sites. Only supported employer feeds can verify an opening automatically.
 3. Bookmark a job to move it into Applications. Open it to change stages, use Edit for dates, recruiter, pay and notes, or log responses in History. Stage changes only update your records. They never submit anything. Calendar suggests a follow-up seven days after an application without a recorded response. Notifications are in-app. Find closed postings in **Expired**.
 4. Open a role to prepare its PDF automatically. Review **Suggested resume changes** and **Prepare**. Record the version actually used. Drafts supports job description review, cover letters, application evidence, recruiter messages and follow-ups. Review and send manually.
 
@@ -73,6 +73,12 @@ Neither score predicts a hiring decision. Check graduation dates, work authoriza
 4. **Download tailored PDF** and confirm the attachment selector. Reopening an unchanged role reuses the PDF. A changed description, category, profile or source can create a new version. Original files and recorded application versions remain available. If input is missing, add a description or save resume details first. For a previously applied role with a recorded version, that version stays selected. **Record as used** updates your tracker manually.
 
 **Preview PDF** opens the generated version in a new tab. Match its number with the attachment in Chrome. The template uses serif text, ruled headings, a two-column contact block, grouped skills and numbered projects. It keeps the heading order for both tracks and prioritizes relevant work within sections. Verify long links, dates and page breaks. To recover skill labels and paired GitHub and Live project links from an older upload, upload the original text-based PDF again and review its extracted details. Existing versions remain unchanged.
+
+### Education and page spacing
+
+In **My resumes**, put each qualification on a separate line. For example, enter `Bachelor of Science, Example College Expected 2028`. A separate school line also works. Put grades such as `CGPA: 8.5/10` directly below the school. Check the dates and qualifications in **Preview PDF**. The renderer adjusts font size and spacing within readable limits. Very short profiles may still have whitespace, and longer ones can span multiple pages.
+
+Reopen the job to generate a fresh preview after a layout update. Match the new PDF number when choosing the attachment. Existing PDFs and recorded attachments remain unchanged.
 
 ## Apply and review
 

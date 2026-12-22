@@ -54,8 +54,25 @@
 }
 .boardLinks {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(116px, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 8px;
+}
+.siteDirectory {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.siteDirectory summary {
+  color: var(--green);
+  font-size: 13px;
+  font-weight: 600;
+}
+.panel.boards .siteDirectory p {
+  margin: 10px 0;
+}
+@media (max-width: 1040px) {
+  .boardLinks {
+    grid-template-columns: repeat(auto-fit, minmax(124px, 1fr));
+  }
 }
 .boards a {
   font-size: 13px;

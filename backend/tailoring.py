@@ -17,7 +17,7 @@ from .discovery import is_sales
 from .matching import MODEL, embed, evidence
 from .resume import contains
 
-RENDER_VERSION = 2
+RENDER_VERSION = 3
 BULLET = re.compile(r"^(?:[●•▪◦]|[-*]\s)\s*")
 STOP = set(
     "their for with you and are from your can our have will the that into this through they using these team work other".split()

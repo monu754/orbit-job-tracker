@@ -2,6 +2,7 @@
 
 import io
 import re
+from dataclasses import dataclass, field
 from xml.sax.saxutils import escape, quoteattr
 
 from reportlab.lib.enums import TA_CENTER
@@ -33,6 +34,18 @@ STYLES = (
         r".*(?:aws|azure|firebase|vercel|docker|kubernetes|gcp|ci/cd).*",
     ),
     ("Developer Tools", r"git|github|postman|npm|vs code|linux|jira"),
+    (
+        "Data Analysis",
+        r".*(?:data clean|exploratory data|customer segmentation|trend analysis|analytics|kpi|statistical|churn analysis|data modeling|data validation|data visuali[sz]ation|business intelligence).*",
+    ),
+    (
+        "Data Science & Tools",
+        r"pandas|numpy|matplotlib|seaborn|jupyter.*|power bi|dax|google bigquery|tableau|scikit.learn|xgboost|k.means|machine learning",
+    ),
+    (
+        "Professional Skills",
+        r".*(?:documentation|problem.solving|collaboration|communication|analytical thinking|leadership).*",
+    ),
     (
         "Sales & Outreach",
         r".*(?:sales|crm|lead generation|prospecting|hubspot|negotiation).*",
@@ -90,7 +103,82 @@ def link(label, value):
     )
 
 
+@dataclass
+class Education:
+    title: str
+    school: str = ""
+    date: str = ""
+    notes: list[str] = field(default_factory=list)
+
+
+QUALIFICATION = re.compile(
+    r"^(?:bachelor|master|diploma|doctor|ph\.?d|[bm]\.?\s*(?:tech|sc|com|ca|ba|e|a)|"
+    r"(?:senior |higher )?secondary|high school|class (?:xii|x|10|12)|hsc|ssc|10th|12th)\b",
+    re.IGNORECASE,
+)
+MONTH = r"(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+)?"
+YEAR = MONTH + r"(?:19|20)\d{2}"
+DATES = re.compile(
+    r"(?:^|[\s,|])((?:expected(?: graduation)?\s*:?\s*)?"
+    + YEAR
+    + r"(?:\s*(?:[-–—]|to)\s*(?:"
+    + YEAR
+    + r"|present))?)$",
+    re.IGNORECASE,
+)
+GRADE = re.compile(
+    r"\b(?:cgpa|gpa|grade|percentage|score)\b\s*[:=–-]?\s*(?=\d)", re.IGNORECASE
+)
+
+
+def education_entries(lines):
+    """Handle both compact records and PDF text with separate school/date lines."""
+    entries = []
+    for raw in lines:
+        text = raw.strip(" •●▪|,")
+        if not text:
+            continue
+        grade = GRADE.search(text)
+        note = text[grade.start() :] if grade else ""
+        if grade:
+            text = text[: grade.start()].rstrip(" ,|")
+        match = DATES.search(text)
+        date = match[1] if match else ""
+        if match:
+            text = text[: match.start()].rstrip(" ,|")
+        if not text and entries:
+            if date and not entries[-1].date:
+                entries[-1].date = date
+            elif date:
+                entries[-1].notes.append(date)
+        elif text and (
+            not entries or QUALIFICATION.match(text) or (date and entries[-1].date)
+        ):
+            parts = (
+                re.split(r"\s*\|\s*|,\s+|\s+[–—-]\s+", text, maxsplit=1)
+                if QUALIFICATION.match(text)
+                else [text]
+            )
+            entries.append(
+                Education(parts[0], parts[1] if len(parts) > 1 else "", date)
+            )
+        elif text:
+            entry = entries[-1]
+            if entry.school:
+                entry.notes.append(text)
+            else:
+                entry.school = text
+            entry.date = date or entry.date
+        else:
+            entries.append(Education(note or date))
+            continue
+        if note:
+            entries[-1].notes.append(note)
+    return entries
+
+
 def render_resume(profile, plan):
+    education = education_entries(plan["education"])
     names = [s for s in plan["skills"] if 2 <= len(s) <= 45]
     terms = [re.escape(name) for name in sorted(names, key=len, reverse=True)]
     terms.append(r"\d+(?:\.\d+)?[%+]")
@@ -111,13 +199,14 @@ def render_resume(profile, plan):
             for i, part in enumerate(chunks)
         )
 
-    def make(size):
+    def make(size, spacing=1):
         stream = io.BytesIO()
         c = Canvas(stream, pagesize=letter)
         c.setTitle(profile["name"].strip() + " - Resume")
         c.setAuthor(profile["name"].strip())
         y = HEIGHT - 17
         scale = size / 9.3
+        gaps = 0
 
         def reserve(height):
             nonlocal y
@@ -150,26 +239,31 @@ def render_resume(profile, plan):
             center=False,
             keep=0,
         ):
-            nonlocal y
+            nonlocal y, gaps
             if not markup:
                 return
             para = paragraph(
                 markup, BODY - indent, pt, face, TA_CENTER if center else 0
             )
-            reserve(para.height + (gap + keep) * scale)
-            y -= gap * scale
+            reserve(para.height + (gap * spacing + keep) * scale)
+            gaps += gap * scale
+            y -= gap * scale * spacing
             if dot is not None:
                 c.circle(LEFT + dot, y - size * 0.65, size * 0.17, fill=1, stroke=0)
             y -= para.height
             para.drawOn(c, LEFT + indent, y)
 
         def section(title):
-            nonlocal y
-            reserve(47 * scale)
+            nonlocal y, gaps
+            # Only the initial pagination pass needs a conservative keep-with-next
+            # estimate. With measured spacing the full document fits already.
+            if spacing == 1:
+                reserve(47 * scale)
             line(title, face="Times-Bold", pt=12.4 * scale, gap=4)
             c.setLineWidth(0.65)
             c.line(LEFT - 1, y, RIGHT, y)
-            y -= 4 * scale
+            gaps += 4 * scale
+            y -= 4 * scale * spacing
 
         line(escape(profile["name"].strip().upper()), pt=18.5 * scale, center=True)
         contact = [escape(profile.get("location", ""))]
@@ -192,38 +286,47 @@ def render_resume(profile, plan):
         if plan["summary"]:
             section("PROFESSIONAL SUMMARY")
             line(escape(" ".join(plan["summary"])))
-        if plan["education"]:
+        if education:
             section("EDUCATION")
-            for i, raw in enumerate(plan["education"]):
-                text = re.sub(r"^[•●]\s*", "", raw)
-                year = re.search(
-                    r"\s+(Expected(?: graduation)?\s*:?\s*20\d\d)\s*$",
-                    text,
-                    re.IGNORECASE,
-                )
-                if (
-                    year
-                    and c.stringWidth(text[: year.start()], "Times-Bold", size)
-                    < BODY - 130
-                ):
-                    reserve(16 * scale)
-                    c.setFont("Times-Roman", size)
-                    c.drawRightString(
-                        RIGHT - 46, y - size - (3 * scale if i == 1 else 0), year[1]
+            for index, entry in enumerate(education):
+                rows = []
+                if entry.school:
+                    rows.append((entry.title, "Times-Bold", ""))
+                    rows.append((entry.school, "Times-Roman", entry.date))
+                else:
+                    rows.append((entry.title, "Times-Bold", entry.date))
+                rows.extend((note, "Times-Roman", "") for note in entry.notes)
+                # Measure both columns before placing anything on the page.
+                layout = []
+                for text, face, date in rows:
+                    right = c.stringWidth(date, "Times-Roman", size) + 16 if date else 0
+                    layout.append(
+                        (paragraph(escape(text), BODY - right, face=face), date)
                     )
-                    text = text[: year.start()]
-                line(
-                    escape(text),
-                    face="Times-Bold" if not i else "Times-Roman",
-                    gap=3 if i == 1 else 0,
+                gap = (4 if index else 0) * scale * spacing
+                reserve(
+                    sum(row.height for row, _ in layout)
+                    + gap
+                    + (len(layout) - 1) * scale
                 )
+                y -= gap
+                gaps += (4 if index else 0) * scale
+                for i, (row, date) in enumerate(layout):
+                    if i:
+                        y -= scale
+                    row.drawOn(c, LEFT, y - row.height)
+                    if date:
+                        c.setFont("Times-Roman", size)
+                        c.drawRightString(RIGHT, y - size, date)
+                    y -= row.height
         for key in ("experience", "projects"):
             if not plan[key]:
                 continue
             section(key.upper())
             project = key == "projects"
             for n, (head, points) in enumerate(plan[key], 1):
-                reserve(33 * scale)
+                if spacing == 1:
+                    reserve(33 * scale)
                 for i, raw in enumerate(head):
                     if not i:
                         text = re.sub(r"^\d+[.)]\s+", "", raw) if project else raw
@@ -274,11 +377,30 @@ def render_resume(profile, plan):
 
         pages = c.getPageNumber()
         c.save()
-        return pages, stream.getvalue()
+        return pages, stream.getvalue(), y - 21, gaps
 
-    for size in (9.3, 9.1, 8.9, 8.7, 8.5):
-        pages, data = make(size)
+    # Probe the normal type size first. Enlarge compact resumes before
+    # distributing the remaining space across existing vertical gaps.
+    best = None
+    for size in (9.3, 9.7, 10.1, 10.5, 11, 11.5):
+        pages, data, room, gaps = make(size)
+        if pages > 1:
+            break
+        best = size, data, room, gaps
+        if room <= 38:
+            break
+    if best is None:
+        for size in (9.1, 8.9, 8.7, 8.5):
+            pages, data, room, gaps = make(size)
+            if pages == 1:
+                best = size, data, room, gaps
+                break
+    if best is None:
+        # Do not clip or discard evidence just to meet a page target.
+        return make(9.3)[1]
+    size, data, room, gaps = best
+    if room > 2 and gaps:
+        pages, expanded, _, _ = make(size, min(2.4, 1 + room / gaps))
         if pages == 1:
-            return data
-    # Keep whole statements readable when more than a page is necessary.
-    return make(9.3)[1]
+            return expanded
+    return data

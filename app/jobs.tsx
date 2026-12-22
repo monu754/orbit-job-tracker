@@ -158,12 +158,33 @@ function BoardSearch({ sales }: { sales: boolean }) {
     ["Indeed", "in.indeed.com/jobs?q=" + term],
     ["Naukri", "www.naukri.com/" + slug + "-jobs"],
     ["Foundit", "www.foundit.in/search/" + slug + "-jobs"],
+    ["Shine", "www.shine.com/job-search/" + slug + "-jobs"],
+    [
+      "TimesJobs",
+      "www.timesjobs.com/candidate/job-search.html?searchType=personalizedSearch&txtKeywords=" +
+        term,
+    ],
+    [
+      "Google Careers",
+      "www.google.com/about/careers/applications/jobs/results/?location=India&q=" +
+        term,
+    ],
+    [
+      "Amazon Jobs",
+      "www.amazon.jobs/en/search?loc_query=India&base_query=" + term,
+    ],
   ];
   const browse = [
     ["Wellfound", "wellfound.com/location/india"],
     ["Internshala", "internshala.com/internships/"],
     ["Cutshort", "cutshort.io/jobs"],
     ["YC Startups", "www.ycombinator.com/jobs"],
+    ["Unstop", "unstop.com/jobs"],
+    ["Freshersworld", "www.freshersworld.com/jobs"],
+    ["Apna", "www.apna.co/jobs"],
+    ["Weekday", "www.weekday.works/jobs"],
+    ["Hirist", "www.hirist.com/"],
+    ["iimjobs", "www.iimjobs.com/"],
   ];
   function board([name, path]: string[]) {
     return (
@@ -209,10 +230,14 @@ function BoardSearch({ sales }: { sales: boolean }) {
         </button>
       </div>
       {q && <div className="boardLinks">{boards.map(board)}</div>}
-      <div className="browseLinks">
-        <small>Search on site</small>
-        {browse.map(board)}
-      </div>
+      <details className="siteDirectory">
+        <summary>
+          Browse {browse.length} more sites · Wellfound, Unstop, Freshersworld
+          and more
+        </summary>
+        <p>Use Copy above to paste your keywords into these sites.</p>
+        <div className="browseLinks">{browse.map(board)}</div>
+      </details>
     </section>
   );
 }

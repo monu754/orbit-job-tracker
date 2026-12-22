@@ -126,7 +126,26 @@ const server = spawn(
         );
         await keywords.fill("C++ & AI");
         const boards = p.locator(".boards");
-        assert.equal(await boards.locator("a[target=_blank]").count(), 10);
+        await boards.locator("summary").click();
+        const links = boards.locator("a[target=_blank]");
+        assert.equal(await links.count(), 20);
+        const targets = await links.evaluateAll((nodes) =>
+          nodes.map((a) => a.href),
+        );
+        assert.equal(new Set(targets.map((t) => new URL(t).hostname)).size, 20);
+        assert.ok(targets.every((t) => t.startsWith("https://")));
+        for (const [name, param] of [
+          ["Google Careers", "q"],
+          ["Amazon Jobs", "base_query"],
+          ["TimesJobs", "txtKeywords"],
+        ]) {
+          const url = new URL(
+            await boards.getByText(name, { exact: true }).getAttribute("href"),
+          );
+          assert.equal(url.searchParams.get(param), "C++ & AI");
+        }
+        await boards.getByText("Weekday", { exact: true }).waitFor();
+        await boards.getByText("Freshersworld", { exact: true }).waitFor();
         assert.equal(
           new URL(
             await boards

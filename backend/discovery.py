@@ -11,9 +11,10 @@ from .verification import CLOSED, closing_date
 
 GREENHOUSE = os.getenv(
     "GREENHOUSE",
-    "stripe,twilio,okta,cloudflare,rubrik,databricks,mongodb,grafanalabs,groww,coinbase,reddit,razorpaysoftwareprivatelimited,elastic,zscaler,toast,gitlab,instawork,airbnb,newrelic,workato,samsara,lyft",
+    "stripe,twilio,okta,cloudflare,rubrik,databricks,mongodb,grafanalabs,groww,coinbase,reddit,razorpaysoftwareprivatelimited,elastic,zscaler,toast,gitlab,instawork,airbnb,newrelic,workato,samsara,lyft,"
+    "datadog,druva,purestorage,hackerrank,anthropic,sumologic",
 ).split(",")
-LEVER = os.getenv("LEVER", "meesho,zeta,cred").split(",")
+LEVER = os.getenv("LEVER", "meesho,zeta,cred,paytm,jumpcloud").split(",")
 SALES = re.compile(
     r"\b(?:sales|presales|pre[ -]sales|account executive|account representative|"
     r"business development|SDR|BDR|solutions? (?:consultant|engineer)|inside sales|"
