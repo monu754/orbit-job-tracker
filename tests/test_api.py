@@ -44,6 +44,18 @@ auth = dict(email=profile["email"], password="test-password-1234")
 
 
 class TestWorkspace(unittest.TestCase):
+    def test_cover_letter_draft(self):
+        with TestClient(app, headers={"x-orbit": "1"}) as client:
+            client.post("/api/auth/register", json=dict(auth, email="letter@example.org")).raise_for_status()
+            client.post("/api/profile", json=profile).raise_for_status()
+            job_id = client.post("/api/jobs/0", json=job).json()
+            response = client.post(f"/api/jobs/{job_id}/cover-letter", json={"recipient": "Recruiting Team"})
+            response.raise_for_status()
+            self.assertIn("Python", response.json()["matched"])
+            self.assertIn("Dear Recruiting Team", response.json()["text"])
+            self.assertIn(job["company"], response.json()["text"])
+            self.assertEqual(client.get("/api/state").json()["resumes"], [])
+
     def test_original_resume_recommendations(self):
         with TestClient(app, headers={"x-orbit": "1"}) as client:
             client.post("/api/auth/register", json=dict(auth, email="recommend@example.org")).raise_for_status()

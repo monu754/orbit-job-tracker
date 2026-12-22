@@ -1,7 +1,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { sectionPath } from "./routes";
-import { LocationSelect } from "./location-select";
+import { CountrySelect, LocationSelect } from "./location-select";
 import { FirstSearchNotice } from "./search-notice";
 import { ResumeComparison } from "./comparison";
 import {
@@ -395,7 +395,9 @@ function ApplicationAnswers() {
             ["employer", "Most recent employer"],
             ["title", "Most recent job title"],
           ] as const
-        ).map(([k, label]) => (
+        ).map(([k, label]) => k === "country" ? (
+          <CountrySelect key={k} value={a.country} onChange={country => update({ ...a, country })} />
+        ) : (
           <label key={k}>
             {label}
             <input

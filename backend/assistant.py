@@ -5,7 +5,7 @@ import re
 import httpx
 
 from .discovery import is_sales
-from .matching import MODEL, embed, excerpts
+from .matching import semantic_available, embed, excerpts
 from .resume import order
 from .verification import status
 
@@ -223,7 +223,7 @@ def answer(p, jobs, job, kind, question, cloud):
             )
             or "No explicit dates saved. Check Calendar for suggested reminders."
         )
-    if not re.search("top|best|prioriti|should i apply", q) and MODEL.exists():
+    if not re.search("top|best|prioriti|should i apply", q) and semantic_available():
         vector = embed(q)
         ranked.sort(
             key=lambda j: float(

@@ -28,7 +28,8 @@ from . import email_codes
 from .answers import Answers, application_profile, defaults, discovery_data, save_discovery
 from .apply import application_data, destination, launch, progress
 from .assistant import classify_sections
-from .comparison import compare
+from .comparison import compare, parsed, sources
+from .cover_letter import draft
 from .db import (
     ApplicationDefaults,
     Event,
@@ -42,7 +43,7 @@ from .db import (
     init,
 )
 from .discovery import import_url, is_sales
-from .matching import MODEL, assess, evidence
+from .matching import semantic_available, assess, evidence
 from .resume import extract, parse
 from .service import Fields, record, running, scan, scheduler
 from .verification import recheck, status
@@ -254,7 +255,7 @@ def state(u=Depends(current), db=Depends(database)):
         last=u.last_scan,
         report=u.report,
         scanning=u.id in running,
-        semantic=MODEL.exists(),
+        semantic=semantic_available(),
         defaults=defaults(db, u),
         cloud=bool(os.getenv("LLM_API_KEY")),
         jobs=[
@@ -578,6 +579,27 @@ def profile(data: dict[str, str], u=Depends(current), db=Depends(database)):
 def recommendations(id: int, u=Depends(current), db=Depends(database)):
     j = owned(db, Job, id, u)
     return compare(db, u, j)
+
+
+class CoverLetterRequest(BaseModel):
+    resume: int | None = None
+    recipient: str = Field(default="", max_length=100)
+
+
+@app.post("/api/jobs/{id}/cover-letter")
+def cover_letter(id: int, data: CoverLetterRequest, u=Depends(current), db=Depends(database)):
+    job = owned(db, Job, id, u)
+    if not job.fields.get("description", "").strip():
+        raise HTTPException(422, "Add a job description before creating a cover letter.")
+    profile = u.profile or {}
+    if data.resume is not None:
+        row = sources(db, u.id).filter(Resume.id == data.resume).first()
+        if row is None:
+            raise HTTPException(404, "Original resume not found.")
+        profile = parsed(db, row)
+        if not profile:
+            raise HTTPException(422, "This resume could not be read. Choose another source.")
+    return draft(profile, job.fields, data.recipient)
 
 
 

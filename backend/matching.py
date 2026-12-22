@@ -8,6 +8,11 @@ from .resume import TERMS, contains, order
 
 MODEL = Path(".models/model_quantized.onnx")
 LABELS = ["Low Match", "Moderate Match", "Strong Match", "Excellent Match"]
+
+
+def semantic_available():
+    # The hosted service shares a small memory budget with the web server.
+    return os.getenv("ORBIT_HOSTED") != "1" and MODEL.exists()
 SALES_TERMS = [
     "CRM",
     "HubSpot",
@@ -28,6 +33,8 @@ SALES_TERMS = [
 
 @lru_cache(maxsize=1)
 def model():
+    if not semantic_available():
+        raise RuntimeError("Semantic matching is unavailable in this environment.")
     # Startup, sign-in and the dashboard do not run inference.
     import onnxruntime as ort
     from tokenizers import Tokenizer
@@ -45,7 +52,7 @@ def model():
     )
 
 
-@lru_cache(maxsize=512)
+@lru_cache(maxsize=32)
 def embed(text):
     import numpy as np
 
@@ -161,7 +168,7 @@ def assess(p, j, use_semantic=True):
         reason = "No recognized skills overlap with your saved profile. Review the description manually."
     if cv and desc.strip() and matched:
         coverage = len(matched) / len(terms) if terms else 0.5
-        if use_semantic and MODEL.exists():
+        if use_semantic and semantic_available():
             fit = float((embed(text) @ embed(cv).T).max(axis=1).mean())
         location = max(0, 10 - city_rank(j.get("location", "")) * 2)
         entry = re.search(
@@ -224,7 +231,7 @@ def excerpts(p, question, n=2):
     ]
     if not lines:
         return []
-    if MODEL.exists():
+    if semantic_available():
         q = embed(question[:600])
         return sorted(lines, key=lambda s: float((embed(s) @ q.T).max()), reverse=True)[
             :n

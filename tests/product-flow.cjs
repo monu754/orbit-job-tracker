@@ -92,10 +92,25 @@ const server = spawn(process.env.ORBIT_TEST_PYTHON || 'python', ['-m', 'tests.ho
     await page.getByText('No jobs match these filters').waitFor();
     await page.getByRole('button', { name: 'Clear filters' }).click();
     await page.getByText('Software Engineering Intern', { exact: true }).first().waitFor();
-    await page.locator('.boardDirectory > summary').click();
+    await page.getByRole('button', { name: /Filters/ }).click();
+    await page.getByLabel('Location', { exact: true }).selectOption({ label: 'Bengaluru, India' });
+    await page.getByRole('button', { name: 'Remove Bengaluru, India' }).waitFor();
+    await page.getByRole('button', { name: 'Remove Bengaluru, India' }).click();
+    await page.getByRole('button', { name: /Filters/ }).click();
     await page.getByLabel('Board keywords').waitFor();
+    for (const site of ['HiringCafe', 'Glassdoor', 'LinkedIn', 'Wellfound']) {
+      await page.getByRole('link', { name: site, exact: true }).waitFor();
+    }
     await page.getByText('Software Engineering Intern', { exact: true }).first().click();
     await page.getByText('Build and test Python and SQL services.', { exact: false }).first().waitFor();
+    await page.getByRole('button', { name: 'Create cover letter' }).click();
+    const letter = page.getByLabel('Edit your cover letter');
+    await letter.waitFor();
+    assert.match(await letter.inputValue(), /Software Engineering Intern/);
+    await letter.fill('Edited cover letter for review.');
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Download text' }).click();
+    assert.match((await download).suggestedFilename(), /cover-letter-.*\.txt$/);
     await page.getByRole('button', { name: 'Review advice' }).waitFor();
     await page.getByRole('button', { name: 'Review advice' }).click();
     await page.getByText('Download original', { exact: true }).first().waitFor();
@@ -120,6 +135,9 @@ const server = spawn(process.env.ORBIT_TEST_PYTHON || 'python', ['-m', 'tests.ho
     ]) {
       await page.goto(origin + '/' + route + '/');
       await page.getByRole('heading', { name: heading, exact: true }).first().waitFor();
+      if (route === 'autofill') {
+        await page.getByLabel('Country of residence').selectOption({ label: 'India' });
+      }
     }
     await page.goto(origin + '/analytics/');
     await page.getByRole('heading', { name: 'Your insights start with an application' }).waitFor();

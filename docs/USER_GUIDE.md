@@ -136,6 +136,24 @@ Use **Settings** to export application data as CSV or JSON, or download a ZIP wi
 
 For a complete backup with the default SQLite configuration, stop both services with **Ctrl+C** and copy `orbit.db` to protected storage outside the repository. To restore, stop both services, preserve a copy of the current database, replace `orbit.db` with the backed-up database and start Orbit again. Use database-native backups for PostgreSQL. The ZIP export is for accessing your records and documents. The database copy is the restore path.
 
+## Cover letters
+
+Open a job and find **Cover letter**. Choose your saved profile or an original resume, optionally enter a recipient, and select **Create cover letter**. The draft uses the job title, company, description and supported skills from the selected source. Edit the text, then copy it or download a text file. Review the wording and facts before using it. Drafts are kept only on the current page and are never submitted automatically.
+
+## Location selectors
+
+In Profile and the application editor, choose a state or territory and then a city. Remote and Other location are available for locations outside the India city list. In Discovery preferences, add multiple locations using the same selectors. Job filters offer a dropdown of locations present in the current results and allow multiple selections. Country of residence in autofill uses a country dropdown.
+
+## External job sites
+
+Technical and Sales jobs both show **Search other job boards** with links to HiringCafe, Glassdoor, LinkedIn, Indeed and other sites. Change the keywords to update supported search links. Browse links open the site's directory and may require pasting the copied keywords. These external searches are not automatically verified Orbit listings. Check the employer's posting before importing it.
+
+## Hosted memory usage
+
+The hosted container uses keyword matching and resume comparison. Local installations can still use the optional MiniLM model. Hosted discovery processes one account scan at a time, with up to two employer feeds fetched concurrently. Results appear as feeds finish. The service keeps at most two recently fetched boards in its hosted cache.
+
+If Render restarts the service for exceeding its memory limit again, check the service's memory chart and logs around the restart. Large employer responses and simultaneous workspace requests can still increase memory use. A larger instance may be needed if the measured workload exceeds the plan limit.
+
 ## Troubleshooting
 
 - **Resume parsing** — Check the extracted text in **My resumes**. Use conventional headings such as Experience, Education, Skills and Projects. Keep one bullet per statement and run OCR on scans.

@@ -1,4 +1,5 @@
 import hashlib
+import os
 import threading
 import time
 from datetime import date
@@ -191,6 +192,7 @@ def record(db, user, fields, job=None, auto=False, verification=None):
 
 lock = threading.Lock()
 running = set()
+hosted_scan_slot = threading.Semaphore(1)
 
 
 def scan(uid):
@@ -198,6 +200,9 @@ def scan(uid):
         if uid in running:
             return
         running.add(uid)
+    hosted = os.getenv("ORBIT_HOSTED") == "1"
+    if hosted:
+        hosted_scan_slot.acquire()
     try:
         checked_at = time.time()
         with Session() as db:
@@ -271,6 +276,8 @@ def scan(uid):
             )
             db.commit()
     finally:
+        if hosted:
+            hosted_scan_slot.release()
         with lock:
             running.discard(uid)
 

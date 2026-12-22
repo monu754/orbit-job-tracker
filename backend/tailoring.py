@@ -8,7 +8,7 @@ import json
 import re
 from functools import lru_cache
 from .discovery import is_sales
-from .matching import MODEL, embed, evidence
+from .matching import embed, evidence, semantic_available
 from .resume import contains
 
 RENDER_VERSION = 4
@@ -29,7 +29,7 @@ BUILD = re.compile(
 def revision(p, j):
     values = [
         RENDER_VERSION,
-        MODEL.exists(),
+        semantic_available(),
         p,
         j["title"],
         j["company"],
@@ -83,7 +83,7 @@ def build_plan(p, j):
     query = j["title"] + "\n" + j["description"]
     terms = tokens(query)
     preferred = SELL if sales else BUILD
-    vectors = embed(query) if MODEL.exists() else None
+    vectors = embed(query) if semantic_available() else None
 
     @lru_cache(maxsize=256)
     def score(text):

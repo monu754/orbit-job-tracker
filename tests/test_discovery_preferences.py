@@ -1,5 +1,6 @@
 import unittest
 import threading
+import os
 from unittest.mock import patch
 
 from backend.discovery import discover
@@ -36,6 +37,24 @@ class DiscoveryPreferencesTest(unittest.TestCase):
         result = assess({"skills": "Python SQL"}, {"title": "Designer", "description": "Visual design and typography"}, use_semantic=False)
         self.assertIsNone(result["score"])
         self.assertEqual(result["matched"], [])
+
+    @patch.dict(os.environ, ORBIT_HOSTED="1")
+    @patch("backend.discovery.cached_fetch", return_value=[{"company": "Example"}])
+    @patch("backend.discovery.GREENHOUSE", ["example"])
+    @patch("backend.discovery.LEVER", [])
+    def test_hosted_discovery_streams_without_retaining_jobs(self, fetch):
+        batches = []
+        jobs, errors = discover(on_batch=batches.extend)
+        self.assertEqual(jobs, [])
+        self.assertEqual(errors, [])
+        self.assertEqual(batches, [{"company": "Example"}])
+
+    @patch.dict(os.environ, ORBIT_HOSTED="1")
+    @patch("backend.matching.model")
+    def test_hosted_scoring_does_not_load_model(self, model):
+        result = assess({"skills": "Python"}, {"title": "Python Intern", "description": "Python development"})
+        self.assertIsNotNone(result["score"])
+        model.assert_not_called()
 
     @patch("backend.discovery.fetch")
     @patch("backend.discovery.LEVER", ["default-lever"])

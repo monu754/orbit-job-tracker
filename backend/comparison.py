@@ -2,7 +2,7 @@
 
 from .db import Resume, ResumeProfile, Tailored
 from .discovery import is_sales
-from .matching import MODEL, SALES_TERMS, embed, evidence
+from .matching import SALES_TERMS, embed, evidence, semantic_available
 from .resume import TERMS, contains, extract, parse
 from .tailoring import build_plan, suggestions, tokens
 
@@ -45,7 +45,7 @@ def compare(db, user, job):
     ]
     terms = list({s.lower(): s for s in vocabulary if contains(query, s)}.values())
     query_words = tokens(query)
-    vectors = embed(query) if MODEL.exists() else None
+    vectors = embed(query) if semantic_available() else None
     results = []
     for row, p in profiles:
         cv = evidence(p)

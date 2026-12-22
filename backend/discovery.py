@@ -3,6 +3,7 @@ import os
 import re
 import threading
 import time
+from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from urllib.parse import parse_qs, urlsplit
 
@@ -241,7 +242,7 @@ def import_url(url):
     return dict(url=url, source=parts.hostname.removeprefix("www."))
 
 
-_feed_cache = {}
+_feed_cache = OrderedDict()
 _feed_lock = threading.Lock()
 
 
@@ -250,6 +251,7 @@ def cached_fetch(board, lever):
     with _feed_lock:
         cached = _feed_cache.get(key)
         if cached and time.monotonic() - cached[0] < 300:
+            _feed_cache.move_to_end(key)
             return cached[1]
     result = fetch(board, lever)
     checked_at = time.time()
@@ -259,6 +261,9 @@ def cached_fetch(board, lever):
         for old in [k for k, v in _feed_cache.items() if now - v[0] >= 300]:
             del _feed_cache[old]
         _feed_cache[key] = (now, result)
+        _feed_cache.move_to_end(key)
+        while len(_feed_cache) > (2 if os.getenv("ORBIT_HOSTED") == "1" else 16):
+            _feed_cache.popitem(last=False)
     return result
 
 
@@ -277,13 +282,14 @@ def discover(extra=None, on_batch=None):
             if b
         }
         for future in as_completed(tasks):
-            board = tasks[future]
+            board = tasks.pop(future)
             try:
                 batch = future.result()
             except Exception:
                 errors.append(board)
                 continue
-            jobs.extend(batch)
+            if not on_batch or os.getenv("ORBIT_HOSTED") != "1":
+                jobs.extend(batch)
             if on_batch:
                 on_batch(batch)
     return jobs, errors

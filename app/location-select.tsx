@@ -4,6 +4,29 @@ import { useEffect, useId, useState } from "react";
 
 type State = { code: string; name: string; cities: string[] };
 let locations: Promise<State[]> | undefined;
+let countries: Promise<string[]> | undefined;
+
+export function CountrySelect({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const [items, setItems] = useState<string[]>([]);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let active = true;
+    countries ??= fetch("/countries.json").then(r => {
+      if (!r.ok) throw Error("Country list unavailable");
+      return r.json();
+    }).catch(e => { countries = undefined; throw e; });
+    countries.then(rows => { if (active) setItems(rows); }).catch(() => { if (active) setFailed(true); });
+    return () => { active = false; };
+  }, []);
+  return <label>Country of residence
+    {failed ? <input value={value} onChange={e => onChange(e.target.value)} /> :
+      <select aria-label="Country of residence" value={value} onChange={e => onChange(e.target.value)} disabled={!items.length}>
+        <option value="">{items.length ? "Choose a country" : "Loading countries…"}</option>
+        {value && !items.includes(value) && <option value={value}>{value}</option>}
+        {items.map(c => <option key={c} value={c}>{c}</option>)}
+      </select>}
+  </label>;
+}
 function loadLocations() {
   if (!locations) locations = fetch("/india-locations.json").then(r => {
     if (!r.ok) throw Error("Locations unavailable");

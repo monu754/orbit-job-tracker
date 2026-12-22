@@ -12,6 +12,8 @@ public/**
 !public/horizon.svg
 !public/orbit.svg
 !public/recovery.js
+!public/india-locations.json
+!public/countries.json
 !requirements.txt
 !backend/
 backend/**

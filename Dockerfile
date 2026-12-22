@@ -22,7 +22,6 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY backend/ backend/
 COPY extension/ extension/
-RUN python backend/model_setup.py
 COPY --from=frontend /build/out out/
 USER orbit
 EXPOSE 10000

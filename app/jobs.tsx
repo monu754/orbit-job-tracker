@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { ResumeComparison } from "./comparison";
+import { CoverLetter } from "./cover-letter";
+import { LocationSelect } from "./location-select";
 import { FirstSearchNotice } from "./search-notice";
 import {
   ArrowUpRight,
@@ -207,8 +209,8 @@ function BoardSearch({ sales }: { sales: boolean }) {
     );
   }
   return (
-    <details className="panel pad boards boardDirectory">
-      <summary><Search /> Search other job boards</summary>
+    <section className="panel pad boards boardDirectory">
+      <h2 className="row"><Search /> Search other job boards</h2>
       <p>
         Open a search in a new tab. Check the employer’s posting, then use
         Import URL to save it.
@@ -241,16 +243,13 @@ function BoardSearch({ sales }: { sales: boolean }) {
           {message || "Copy"}
         </button>
       </div>
-      {q && <div className="boardLinks">{boards.map(board)}</div>}
-      <details className="siteDirectory">
-        <summary>
-          Browse {browse.length} more sites · Wellfound, Unstop, Freshersworld
-          and more
-        </summary>
+      <div className="boardLinks">{boards.map(board)}</div>
+      <div className="siteDirectory">
+        <strong>Browse more job sites</strong>
         <p>Use Copy above to paste your keywords into these sites.</p>
-        <div className="browseLinks">{browse.map(board)}</div>
-      </details>
-    </details>
+        <div className="boardLinks">{browse.map(board)}</div>
+      </div>
+    </section>
   );
 }
 function Filters({
@@ -262,7 +261,9 @@ function Filters({
 }) {
   const { d } = useApp();
   const [f, set] = useState<Record<string, string>>({}),
-    [show, toggle] = useState(false);
+    [show, toggle] = useState(false),
+    [cities, setCities] = useState<string[]>([]);
+  const clear = () => { set({}); setCities([]); };
   const field = (k: string) => ({
     value: f[k] || "",
     onChange: (e: React.ChangeEvent<HTMLSelectElement | HTMLInputElement>) =>
@@ -273,12 +274,7 @@ function Filters({
   const list = jobs.filter(
     (j) =>
       has(j.title + " " + j.company + " " + j.description, "q") &&
-      has(
-        j.location
-          .replace(/bangalore/i, "Bengaluru Bangalore")
-          .replace(/gurugram/i, "Gurgaon Gurugram"),
-        "city",
-      ) &&
+      (!cities.length || cities.includes(j.location)) &&
       has(j.salary, "pay") &&
       has(j.description, "skill") &&
       (!f.type || j.type === f.type) &&
@@ -324,8 +320,21 @@ function Filters({
       </div>
       {show && (
         <div className="gridFields pad">
+          <div className="locationFilter">
+            <label>Location
+              <select aria-label="Location" value="" onChange={e => {
+                const city = e.target.value;
+                if (city && !cities.includes(city)) setCities([...cities, city]);
+              }}>
+                <option value="">Add a listed location</option>
+                {[...new Set(jobs.map(j => j.location).filter(Boolean))].sort().filter(c => !cities.includes(c))
+                  .map(c => <option key={c} value={c}>{c}</option>)}
+              </select>
+            </label>
+            <div className="row wrap">{cities.map(c => <button key={c} className="outline" type="button"
+              aria-label={`Remove ${c}`} onClick={() => setCities(cities.filter(x => x !== c))}>{c} ×</button>)}</div>
+          </div>
           {[
-            ["city", "Location"],
             ["skill", "Keyword"],
             ["pay", "Salary / stipend contains"],
             ["min", "Minimum match %", "number"],
@@ -355,7 +364,7 @@ function Filters({
               <option>No detected flags</option>
             </select>
           </label>
-          <button className="link" onClick={() => set({})}>
+          <button className="link" onClick={clear}>
             Clear filters
           </button>
         </div>
@@ -364,7 +373,7 @@ function Filters({
         <div className="empty resultEmpty">
           <Search />
           <strong>No jobs match these filters</strong>
-          <button className="outline" onClick={() => set({})}>Clear filters</button>
+          <button className="outline" onClick={clear}>Clear filters</button>
         </div>
       )}
     </div>
@@ -696,7 +705,9 @@ function Editor({ job }: { job: Partial<Job> }) {
         paste the description below.
       </small>
       <div className="gridFields">
-        {fields.map((k, i) => (
+        {fields.map((k, i) => k === "location" ? (
+          <div key={k}><LocationSelect value={v.location || ""} onChange={location => set({ ...v, location })} /></div>
+        ) : (
           <label className={i >= 12 ? "full" : ""} key={k}>
             {names[i]}
             {i >= 12 ? (
@@ -1003,6 +1014,7 @@ export function JobPanel({ job, edit }: { job: Partial<Job>; edit: boolean }) {
           {w}
         </div>
       ))}
+      <CoverLetter key={j.id} job={j} />
       <section className="applyBox">
         <ResumeComparison
           job={j}

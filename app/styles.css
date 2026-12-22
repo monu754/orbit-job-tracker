@@ -2136,3 +2136,15 @@ header {
   .hasMobileApply { padding-bottom: 75px; }
   .desktopApply { display: none; }
 }
+.coverLetter {
+  display: grid;
+  gap: 14px;
+}
+.coverLetter h3, .coverLetter p { margin: 0; }
+.coverLetterFields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 12px;
+}
+.coverLetter > button { justify-self: start; }
+.coverLetter textarea { width: 100%; resize: vertical; line-height: 1.55; }
