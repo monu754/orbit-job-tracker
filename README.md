@@ -1,36 +1,32 @@
-# Orbit | Job application tracker
+# Orbit
 
-Orbit helps students and new graduates in India decide which roles to pursue, prepare a resume for each opening and keep track of what happens after they apply. It runs on your computer with a Next.js interface, a FastAPI backend and a local SQLite database.
+**Find roles, compare your resumes, and keep applications organized.**
 
-[First-time setup](#first-time-setup) · [Daily startup](#daily-startup) · [User guide](docs/USER_GUIDE.md) · [Configuration and tests](docs/DEVELOPMENT.md) · [Publishing to GitHub](docs/GITHUB.md)
+Orbit is a job search and application tracker for students and early-career job seekers. Search technical and sales roles, review job requirements against your original resumes, prepare a cover letter, and track each application through interviews and follow-ups.
 
-## Problem statement
+Orbit runs locally on Windows, macOS, and Linux. It uses a Next.js interface, a FastAPI service, and SQLite by default.
 
-A student looking for both software internships and sales roles might find the same job on several boards, save a link that closes the next day and lose track of which resume went to which recruiter. A spreadsheet can record the link, but the student still has to check the opening, compare job requirements with their experience, repeat application answers and remember when to follow up.
+[Get started](#get-started) · [How to use Orbit](#your-job-search-flow) · [Privacy and limitations](#privacy-and-what-orbit-does) · [Troubleshooting](#troubleshooting) · [User guide](docs/USER_GUIDE.md) · [Development guide](docs/DEVELOPMENT.md)
 
-Orbit brings those decisions into one workspace, from the first search through the final outcome.
+## What Orbit helps with
 
-| Job search problem | How Orbit helps |
+| When you need to… | Orbit can… |
 | --- | --- |
-| Old listings compete with live opportunities | Checks configured Greenhouse and Lever feeds, hides unconfirmed results and moves closed or overdue roles to **Expired** while retaining history. |
-| Technical and sales searches need different criteria | Separates the two feeds and highlights up to seven early-career matches per category with fit scores, eligibility warnings and pay when disclosed. |
-| Different resumes suit different roles | Compares original resumes with a job description and lists evidence, gaps and suggested edits. |
-| Application forms repeat the same questions | Reuses saved answers on compatible forms when desktop autofill is enabled. The applicant reviews the form and handles consent, signatures and submission. |
-| Follow-ups and attachments get lost | Tracks stages, notes, resume versions and interview dates, and suggests a follow-up after seven days without a response. |
+| Find technical or sales opportunities | Check configured Greenhouse and Lever employer feeds and show recently verified openings. Browse links to other job sites or search HiringCafe from Orbit. |
+| Decide which role to focus on | Compare job descriptions with your saved profile and show matched skills, gaps, eligibility notes, and disclosed pay. |
+| Choose a resume | Compare each uploaded original resume with a job description and suggest changes to consider. |
+| Prepare an application | Draft an editable cover letter from a selected resume or saved profile. Optionally autofill supported form fields with saved answers. |
+| Keep your search manageable | Track applications, stages, notes, deadlines, interviews, follow-ups, and expired listings. |
 
 ![Orbit's Applications board with fictional technical and sales roles organized by stage](docs/images/applications.png)
 
-*Example workspace with fictional applications. Manually entered jobs without a confirmed posting are labeled Unverified.*
+*The image shows fictional applications. Jobs entered manually without a confirmed employer posting are labeled Unverified.*
 
-## First-time setup
+## Get started
 
-Start in the project root, the folder containing `package.json` and `requirements.txt`. If you downloaded a ZIP, extract it first. If you cloned the repository, open a terminal inside the clone.
+Open a terminal in the project folder, the folder containing `package.json` and `requirements.txt`. Install **Node.js 24** and **Python 3.14**. The first setup needs internet access. Keep ports **3000** and **8010** available.
 
-Use **Node.js 24 with npm** and **Python 3.14** to match the Windows test environment. The initial installation needs internet access. Leave ports **3000** and **8010** free. The default setup needs no cloud API key, external database or browser extension.
-
-### Windows PowerShell
-
-Check that `node --version`, `npm --version` and `python --version` work. If Windows uses the Python launcher, substitute `py -3.14` for `python` in the first command.
+### Windows
 
 ```powershell
 python -m venv .venv
@@ -41,9 +37,9 @@ npm run build
 .\start-orbit.cmd
 ```
 
-### macOS or Linux
+If `python` does not select Python 3.14, use `py -3.14` in the first command.
 
-Use the same versions with `python3` and the Unix virtual environment path. These commands are provided for portability. The installation was tested on Windows.
+### macOS or Linux
 
 ```bash
 python3 -m venv .venv
@@ -54,62 +50,57 @@ npm run build
 .venv/bin/python start_orbit.py
 ```
 
-### Sign in and check your first application
+The launcher starts the web app and API, opens Orbit in your browser, and keeps both services running. Stop them with **Ctrl+C** in the terminal.
 
-1. Wait for the launcher to open [Orbit on port 3000](http://127.0.0.1:3000). Leave the terminal running. The API creates the database tables at startup.
-2. Choose **Create account**. Enter your email and a password of 10–200 characters. Hosted Orbit checks your email with a six-digit code first. A fresh installation has no preset account.
-3. Try **Add application** with company `Example Labs`, role `Software Engineering Intern` and description `Build a Python API and write SQL queries.` Leave the URL blank and choose **Save application**.
-4. Open **Applications**. The example should appear as **Saved** and remain there after a browser refresh. Manual records without verification stay out of the verified feed. This check requires no employer account or submission.
-5. In **My resumes**, upload a text-based PDF or DOCX, review the extracted details and choose **Save profile & recalculate**. Open the saved role to review the original resume recommendations and suggested changes.
-6. To find real openings, go to **Technical jobs** or **Sales jobs** and choose **Refresh feeds**. Open a match to check the employer's requirements and compare your resumes.
+### Create your account
 
-### Profile and custom autofill
+1. Open [Orbit](http://127.0.0.1:3000) and choose **Create account**.
+2. Add an application manually, or go to **Technical jobs** or **Sales jobs** and refresh employer feeds.
+3. Open **Profile & resumes** to upload a text-based PDF or DOCX, review the extracted information, and save your profile.
+4. Open a job to review its requirements and resume recommendations.
 
-Open **Profile & resumes** in the sidebar. Use **Profile** to edit your details, **Resume library** to upload or delete saved files, and **Autofill** to manage application answers.
-
-Under **Custom autofill fields**, choose **Add field**, enter the question label as it appears on the form and your answer, then save. Use the remove button and save to delete a field. Matching text fields and exact dropdown options can use these answers. NDA and consent questions remain manual. Install the latest Orbit extension from a job’s Apply panel, sign in to Orbit, open the intended form and click **Start filling**.
-
-Hosted users can choose **Forgot password?** to recover an account by email. See [account recovery](docs/USER_GUIDE.md#accounts-and-recovery) and [email configuration](docs/DEVELOPMENT.md#email-codes).
+To check the tracker without an employer account, add a sample application with the company `Example Labs`, title `Software Engineering Intern`, and description `Build a Python API and write SQL queries.` Save it and open **Applications**. This sample remains unverified and is not an employer listing.
 
 ## Daily startup
 
-After setup, run **one** command from the project root.
+After setup, run one command from the project folder:
 
 | Platform | Command |
 | --- | --- |
-| Windows | `.\start-orbit.cmd` or double-click `start-orbit.cmd` |
+| Windows | `.\start-orbit.cmd` |
 | macOS or Linux | `.venv/bin/python start_orbit.py` |
 
-The launcher starts both servers, opens the browser and stops both when you press **Ctrl+C** in its terminal. If Orbit is already running, reopen [the existing workspace](http://127.0.0.1:3000). Rebuild with `npm run build` after frontend changes or a change to `API_ORIGIN`. See [updating an installation](docs/DEVELOPMENT.md#updating-an-installation) for dependency changes.
+If Orbit is already running, open [the existing workspace](http://127.0.0.1:3000). See [updating an installation](docs/DEVELOPMENT.md#updating-an-installation) after changing dependencies or configuration.
 
-## Search and review resumes
+## Your job search flow
 
-The first search publishes results as employer feeds finish and may take around five minutes or longer. Discovery and profile updates use fast keyword scoring. The India state and city selector uses the [Countries States Cities Database](https://github.com/dr5hn/countries-states-cities-database). See [data attribution and license](public/india-locations.LICENSE.txt). Regenerate the dataset with `node scripts/build-india-locations.cjs`.
+### 1. Find roles
 
-Choose **Set preferences** on Overview to prioritize roles, locations and experience level. Optional feedback on a match changes its recommendation order. Discovery preferences also accept additional Greenhouse and Lever board identifiers. The default lists include sources such as [Enterpret](https://job-boards.greenhouse.io/enterpret), [DevRev](https://job-boards.greenhouse.io/devrev), [Wayground](https://jobs.lever.co/Wayground) and [Hevo Data](https://jobs.lever.co/hevodata). Server configuration can override the defaults.
+Use **Technical jobs** or **Sales jobs**, set your role and location preferences, then choose **Refresh feeds**. Orbit checks configured public Greenhouse and Lever boards. Results are saved as employer feeds finish. The first search may take around five minutes or longer.
 
-Visitors can explore the public interactive preview before signing in. Job details show a compact resume recommendation with a link to the full advice. Match explanations, posting check dates and extension installation steps are available in the workspace.
+External job sites appear below the results. Orbit includes links to sites such as HiringCafe, Glassdoor, LinkedIn, SimplyHired, Workopolis, CareerBuilder, Upwork, Jobboom, Eluta, and CareerJet. You can search HiringCafe inside Orbit. Other external links open the site or a keyword search. Listings found on other sites are not automatically verified in Orbit.
 
-The overview guides new users through profile setup, resume upload and job discovery. The sidebar keeps daily workflows visible and groups secondary pages under **More tools**. Job listings show available pay, matching skills and deadlines. The external board directory is expandable below the results.
+Check the employer’s own posting for current availability and eligibility. The verified feed is limited to configured supported employer boards and may not include every opening.
 
-1. Choose **Technical jobs** or **Sales jobs**. **Refresh feeds** checks public employer listings through Greenhouse and Lever. The default list now includes Datadog, Druva, Everpure (the purestorage board), HackerRank, Anthropic, Sumo Logic, Paytm and JumpCloud. Use **Search other job boards** for 20 external sites. Expand **Browse 10 more sites** for boards that require you to paste the keywords yourself. Confirm the employer posting before using **Import URL**. External results stay separate from the verified feed.
-2. Open a saved job and select **Resume advice**. Orbit ranks your original uploads against the job description and suggests changes you can make. Edit your chosen file and upload it in **Resume library** when ready.
-3. In hosted Orbit, **Apply** opens the employer site in a new tab. For optional autofill, [install the Chrome extension](docs/USER_GUIDE.md#hosted-orbit) and keep Orbit signed in. Check the site and account, select the field groups, and optionally choose an uploaded resume. **Start filling** is the only action that writes to the form. Review any missing answers before submitting.
+### 2. Compare your resumes
 
-Use the eye button next to any password field to check the value. Each field starts masked and toggles independently.
+Open a job and choose **Resume advice**. Orbit compares your original uploaded resumes with the job description, then shows evidence, missing keywords, and suggested improvements. It does not silently replace or save a rewritten resume.
 
-### After you apply
+### 3. Prepare application materials
 
-Use **Mark as applied** in the job details after sending the form yourself. **Applied jobs** lists submitted roles by application date and includes later stages, even when the listing closes. **Technical jobs**, **Sales jobs** and fresh recommendations skip them after each refresh. The **Applications** board remains available for managing all active stages. Opening a listing alone never records a submission.
+Use **Cover letter** on a job page to create an editable draft from your saved profile or one original resume. Review its wording and facts, then copy it or download it as text.
 
-## Optional features
+Use **Autofill** under **Profile & resumes** to save repeat answers and custom fields. Choose labels that resemble the employer’s questions. Keep details such as location, ratings, availability, and work authorization up to date.
 
-| Feature | How to enable it |
-| --- | --- |
-| Local semantic matching | Run `.\.venv\Scripts\python.exe backend/model_setup.py` once and restart. Without the download, Orbit uses keyword and text overlap. |
-| Desktop **Apply** | Run `npx playwright install chromium`, set `ORBIT_LOCAL_APPLY=1` in your local `.env` and restart. Review [what gets filled](docs/USER_GUIDE.md#apply-and-review) first. |
+### 4. Review and apply
 
-**Orbit never submits an application.** An employer site can save data as soon as a field is filled or a file is attached. Check the destination, resume, answers and permissions before using Apply. NDA signatures and consent remain manual.
+On hosted Orbit, **Apply** opens the employer’s application page in a new tab. The optional Chrome extension can fill supported fields after you open the extension and click **Start filling**. Review the destination, every answer, and any attached resume.
+
+**Orbit does not submit applications.** Employers may save information as soon as a field is filled or a file is attached. NDA signatures, consent, and final submission stay with you.
+
+### 5. Track what happens
+
+After submitting on the employer’s site, return to Orbit and mark the job as **Applied**. Use the **Applications** board or **Applied jobs** to update stages, add notes, and record interviews or follow-ups. Applied roles stay in the applied section after a feed refresh. Closed or expired roles appear in **Expired**, with their history retained.
 
 ## How it works
 
@@ -126,41 +117,57 @@ flowchart LR
     review --> employer["Employer application page"]
 ```
 
-**Flow:** The applicant uses Orbit to search employer feeds, review job matches and resume advice, and prepare a cover letter. Orbit stores workspace data in the configured database. The applicant reviews the employer form and controls submission.
+The applicant uses Orbit to search employer feeds, review job matches and resume advice, and prepare a cover letter. Orbit stores workspace data in the configured database. The applicant reviews the employer form and controls submission.
 
-The interface uses React, TypeScript, Tailwind CSS and Recharts. SQLAlchemy stores account data, job history and documents. Optional MiniLM inference runs locally through ONNX Runtime. Read [how scores are calculated](docs/USER_GUIDE.md#understanding-the-scores) before interpreting a match as an eligibility decision.
+## Privacy and what Orbit does
+
+- Local installations use a local SQLite database by default. Hosted Orbit uses its configured private PostgreSQL database.
+- Keep `.env`, `orbit.db`, uploaded resumes, and backups private. They can contain personal information.
+- Job matches are estimates based on available resume evidence and job text. A score does not confirm that you meet an employer’s eligibility requirements.
+- Hosted search uses keyword scoring to keep resource use low. Optional local semantic matching is available after downloading the model.
+- Cloud resume assistance is optional and uses an external service only when selected. Review the data handling described in the [development guide](docs/DEVELOPMENT.md#models-and-data-boundaries).
+- Employer listings can close or change after a check. Review the live employer posting before applying.
+
+For backups and account recovery, see the [user guide](docs/USER_GUIDE.md).
 
 ## Troubleshooting
 
-| Symptom | What to check |
+| Problem | What to try |
 | --- | --- |
-| The launcher says a port is occupied | Open the existing workspace first. If another program owns port 3000 or 8010, free that port before launching. |
-| The launcher asks for a build | Run `npm ci` on a fresh clone, then `npm run build` in the project root. |
-| The page opens but sign-in fails | Check the [API and proxy](docs/DEVELOPMENT.md#check-the-connection). Use the same hostname throughout your session. |
-| The feed is empty | Refresh the feeds, check board errors and remove restrictive filters. Only recently verified openings appear. |
-| A resume has missing text or Apply is unavailable | See [resume checks and autofill limits](docs/USER_GUIDE.md#troubleshooting). |
+| A port is already in use | Reopen the running Orbit workspace, or stop the other program using port 3000 or 8010. |
+| The page opens but sign-in fails | Check the [API and proxy](docs/DEVELOPMENT.md#check-the-connection), then use the same hostname throughout your session. |
+| No jobs appear | Refresh employer feeds, check unavailable-board messages, and clear restrictive filters. The external-site directory can broaden your search. |
+| Resume information is missing | Use a text-based PDF or DOCX and check the extracted fields in **Profile & resumes**. Scanned PDFs may need OCR first. |
+| Apply is unavailable | Check the posting’s verification, URL, and whether hosted or desktop Apply is configured. See [Apply and review](docs/USER_GUIDE.md#apply-and-review). |
+| A free hosted service is waking up | Wait for it to start, then reload once. Cold starts can temporarily delay the first visit. |
 
-Hosted Orbit retries temporary gateway errors on return visits in supported browsers. The first visit after a free server goes idle can take about a minute. Wait and reload once if the hosting provider shows an error before the app opens. The recovery worker stores no account data and never replays form submissions.
+## Run checks
 
-## Privacy and project documentation
-
-### Verify the interface locally
-
-Run the Python tests with the project virtual environment activated, then build the hosted interface and run the browser smoke test. The browser test uses a temporary synthetic workspace on port 18012 and does not submit applications.
+From the project folder, run the Python tests, build the hosted interface, and run the browser flow:
 
 ```powershell
-python -m unittest discover -s tests
+.\.venv\Scripts\python.exe -m unittest discover -s tests
+$env:ORBIT_TEST_PYTHON='.venv/Scripts/python.exe'
 $env:NEXT_PUBLIC_ORBIT_HOSTED='1'
 npm run build
 npx playwright install chromium
 npm run test:ui
 Remove-Item Env:NEXT_PUBLIC_ORBIT_HOSTED
+Remove-Item Env:ORBIT_TEST_PYTHON
 ```
 
-Set `ORBIT_TEST_PYTHON` to a Python executable if needed. Set `ORBIT_TEST_CHROME` to a Chrome executable to use an existing installation. On macOS or Linux, export the build variable before building and unset it afterward. The smoke test covers onboarding, navigation, search, job details, secondary tools and mobile navigation.
+The browser flow uses a temporary synthetic workspace and does not submit an application. See the [development guide](docs/DEVELOPMENT.md#run-the-tests) for browser setup and environment options.
 
-Keep `.env`, `orbit.db`, uploaded files and exported backups private. The database and exports can contain readable personal information. Use the [backup instructions](docs/USER_GUIDE.md#backup-and-restore) before moving or updating an installation.
+## Optional local features
 
-- [User guide](docs/USER_GUIDE.md) covers discovery, expired roles, resume comparison, saved answers, application review and backups.
-- [Development guide](docs/DEVELOPMENT.md) covers the project structure, environment variables, hot reload, tests and hosting requirements.
-- [GitHub checklist](docs/GITHUB.md) covers reviewing the source, connecting an empty remote and pushing the first branch.
+| Feature | Setup |
+| --- | --- |
+| Semantic matching | Run `.\.venv\Scripts\python.exe backend/model_setup.py` once, then restart Orbit. Without the model, local matching uses keyword and text overlap. |
+| Desktop Apply | Install Chromium with `npx playwright install chromium`, set `ORBIT_LOCAL_APPLY=1` in your local `.env`, then restart. Review [what Apply can fill](docs/USER_GUIDE.md#apply-and-review). |
+
+## More documentation
+
+- [User guide](docs/USER_GUIDE.md) explains accounts, job discovery, resume recommendations, saved answers, cover letters, applications, the extension, and backups.
+- [Development guide](docs/DEVELOPMENT.md) covers the project structure, configuration, data boundaries, testing, and hosting.
+- [GitHub guide](docs/GITHUB.md) covers reviewing and publishing the repository.
+- [City data attribution](public/india-locations.LICENSE.txt) explains the source and license for the India location selector.
