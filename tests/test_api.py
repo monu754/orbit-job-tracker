@@ -44,25 +44,19 @@ auth = dict(email=profile["email"], password="test-password-1234")
 
 
 class TestWorkspace(unittest.TestCase):
-    def test_tailoring_combines_original_projects_and_skills(self):
+    def test_original_resume_recommendations(self):
         with TestClient(app, headers={"x-orbit": "1"}) as client:
-            client.post("/api/auth/register", json=dict(auth, email="merge@example.org")).raise_for_status()
-            client.post("/api/profile", json=dict(profile, projects="", skills="", summary="")).raise_for_status()
-            for name, skill, project in [
-                ("one.pdf", "Python", "Report Builder | Python"),
-                ("two.pdf", "SQL", "Query Dashboard | SQL"),
-            ]:
-                data = render(dict(name=profile["name"], skills=skill, projects=project), "")
+            client.post("/api/auth/register", json=dict(auth, email="recommend@example.org")).raise_for_status()
+            client.post("/api/profile", json=profile).raise_for_status()
+            for name, skills in [("one.pdf", "Python, SQL"), ("two.pdf", "CRM, Outreach")]:
+                data = render(dict(name=profile["name"], skills=skills), "")
                 client.post("/api/parse", files={"file": (name, data)}).raise_for_status()
-            job_id = client.post("/api/jobs/0", json=dict(job, description="Python and SQL reporting")).json()
-            preview = client.post(f"/api/tailor/{job_id}/preview", json={}).json()
-            self.assertEqual(set(preview["highlights"]["sources"]), {"one.pdf", "two.pdf"})
-            self.assertTrue(preview["highlights"]["generatedSummary"])
-            self.assertIn("Python", preview["highlights"]["skills"])
-            self.assertIn("SQL", preview["highlights"]["skills"])
-            self.assertTrue(any("Report Builder" in p for p in preview["highlights"]["projects"]))
-            self.assertTrue(any("Query Dashboard" in p for p in preview["highlights"]["projects"]))
-            self.assertEqual(preview["baseKey"], client.get("/api/state").json()["jobs"][0]["tailorKey"])
+            job_id = client.post("/api/jobs/0", json=job).json()
+            before = client.get("/api/state").json()["resumes"]
+            matches = client.get(f"/api/jobs/{job_id}/resumes").json()
+            self.assertEqual(matches[0]["name"], "one.pdf")
+            self.assertTrue(matches[0]["suggestions"])
+            self.assertEqual(client.get("/api/state").json()["resumes"], before)
 
     def test_custom_autofill_fields(self):
         with TestClient(app, headers={"x-orbit": "1"}) as client:
@@ -74,28 +68,6 @@ class TestWorkspace(unittest.TestCase):
             client.post("/api/autofill", json={"customFields": []}).raise_for_status()
             self.assertEqual(client.get("/api/state").json()["defaults"]["customFields"], [])
 
-    def test_temporary_tailoring_requires_explicit_save(self):
-        with TestClient(app, headers={"x-orbit": "1"}) as client:
-            client.post("/api/auth/register", json=dict(auth, email="preview@example.org")).raise_for_status()
-            client.post("/api/profile", json=profile).raise_for_status()
-            job_id = client.post("/api/jobs/0", json=job).json()
-            before = client.get("/api/state").json()["resumes"]
-            response = client.post(f"/api/tailor/{job_id}/preview", json={})
-            response.raise_for_status()
-            preview = response.json()
-            import base64
-            self.assertTrue(base64.b64decode(preview["pdf"]).startswith(b"%PDF"))
-            self.assertEqual(client.get("/api/state").json()["resumes"], before)
-            self.assertEqual(client.post(f"/api/tailor/{job_id}?expected=changed", json={}).status_code, 409)
-            saved_id = client.post(f"/api/tailor/{job_id}?expected={preview['revision']}", json={}).json()
-            self.assertEqual(len(client.get("/api/state").json()["resumes"]), len(before) + 1)
-            client.post("/api/autofill", json={"resume": saved_id}).raise_for_status()
-            client.post(f"/api/jobs/{job_id}", json=dict(job, resume=saved_id)).raise_for_status()
-            client.delete(f"/api/resumes/{saved_id}").raise_for_status()
-            state = client.get("/api/state").json()
-            self.assertEqual(state["resumes"], before)
-            self.assertIsNone(state["defaults"]["resume"])
-            self.assertIsNone(state["jobs"][0].get("resume"))
 
     def test_hosted_signup(self):
         from backend import main
@@ -357,10 +329,6 @@ class TestWorkspace(unittest.TestCase):
             self.assertEqual(closed["availability"], "Closed")
             self.assertTrue(closed["expiredAt"])
             self.assertIsNone(closed["applyUrl"])
-            self.assertNotIn(
-                job["title"],
-                client.post("/api/ask", json={"question": "top jobs"}).json(),
-            )
             restored = refresh([entry], [])
             self.assertEqual(restored["notes"], "Keep")
             self.assertEqual(restored["availability"], "Verified")
@@ -537,36 +505,15 @@ class TestWorkspace(unittest.TestCase):
             self.assertIn("Salesforce", first["missing"])
             self.assertNotEqual(first["suggestions"], second["suggestions"])
             source = first["id"]
-            pdf = c.post(
-                f"/api/tailor/{sales}?source={source}&details=true", json={}
-            ).json()
-            body = extract(
-                "generated.pdf", c.get("/api/resumes/" + str(pdf["id"])).content
-            )
-            self.assertIn("50 participants", body)
-            self.assertEqual(pdf["name"], profile["name"] + " - Resume.pdf")
-            preview = c.get(f"/api/resumes/{pdf['id']}?preview=true")
-            original = c.get(f"/api/resumes/{source}?preview=true")
-            self.assertTrue(preview.headers["Content-Disposition"].startswith("inline;"))
-            self.assertTrue(original.headers["Content-Disposition"].startswith("attachment;"))
-            self.assertNotIn("Python", body)
-            self.assertNotIn("Salesforce", body)
-            self.assertIn(profile["email"], body)
+            self.assertEqual(c.get(f"/api/resumes/{source}").status_code, 200)
+            self.assertTrue(first["suggestions"])
             self.assertEqual(len(compare(sales)), 2)
-            self.assertEqual(
-                c.post(
-                    f"/api/tailor/{sales}?source=" + str(pdf["id"]), json={}
-                ).status_code,
-                404,
-            )
+            self.assertEqual(c.post(f"/api/tailor/{sales}", json={}).status_code, 404)
             c.post("/api/logout", json={})
             c.post("/api/auth/register", json=dict(auth, email="another@example.org"))
             other = c.post("/api/jobs/0", json=job).json()
             self.assertEqual(compare(other), [])
             self.assertEqual(c.get(f"/api/jobs/{sales}/resumes").status_code, 404)
-            self.assertEqual(
-                c.post(f"/api/tailor/{other}?source={source}", json={}).status_code, 404
-            )
 
     def test_saved_answers(self):
         with TestClient(app, headers={"x-orbit": "1"}) as c:
@@ -726,12 +673,8 @@ class TestWorkspace(unittest.TestCase):
                 )
                 launch.assert_called_once()
                 self.assertEqual(launch.call_args.args[1]["sponsorIndia"], "No")
-                generated = post(f"tailor/{aid}?details=true", {})
-                self.assertEqual(generated["highlights"]["track"], "Sales")
-                self.assertEqual(generated["revision"], row["tailorKey"])
-                self.assertNotEqual(generated["id"], rid)
-                self.assertEqual(launch.call_args.args[2].id, generated["id"])
-                self.assertEqual(post(f"tailor/{aid}", {}), generated["id"])
+                self.assertIsNone(launch.call_args.args[2])
+                self.assertEqual(client.get(f"/api/jobs/{aid}/resumes").status_code, 200)
                 client.post(
                     endpoint,
                     headers=headers,
@@ -758,21 +701,8 @@ class TestWorkspace(unittest.TestCase):
                 post(f"jobs/{aid}", dict(listing, description="SQL reporting"))
                 fetch.return_value = [dict(live, description="SQL reporting")]
                 post(f"jobs/{aid}/verify", {})
-                self.assertEqual(
-                    client.post(
-                        endpoint,
-                        headers=headers,
-                        json={
-                            "destination": row["applyUrl"],
-                            "tailorKey": generated["revision"],
-                        },
-                    ).status_code,
-                    409,
-                )
-                self.assertNotEqual(post(f"tailor/{aid}", {}), generated["id"])
                 post(f"jobs/{aid}", dict(listing, category="technical", description=""))
                 self.assertFalse(state()["jobs"][0]["sales"])
-                self.assertIsNone(state()["jobs"][0]["tailorKey"])
                 self.assertIsNone(state()["jobs"][0]["applyUrl"])
                 client.delete(f"/api/jobs/{aid}")
             self.assertEqual(
@@ -789,7 +719,7 @@ class TestWorkspace(unittest.TestCase):
             )
             self.assertIn("Kubernetes", state()["jobs"][0]["match"]["missing"])
             self.assertIsNotNone(state()["jobs"][0]["match"]["score"])
-            v = post("tailor/" + str(id), {})
+            v = rid
             pdf = client.get("/api/resumes/" + str(v))
             self.assertNotIn("Kubernetes", extract("out.pdf", pdf.content))
             with zipfile.ZipFile(
@@ -801,11 +731,6 @@ class TestWorkspace(unittest.TestCase):
             self.assertTrue(state()["jobs"][0]["applied"])
             post(f"events/{id}", dict(kind="Recruiter response", text="Next week"))
             self.assertEqual(state()["events"][0]["text"], "Next week")
-            self.assertIn("Sample", post("ask", dict(job=id, kind="Cover letter")))
-            self.assertIn("Sample", post("ask", dict(job=id, kind="Follow-up email")))
-            self.assertIn(
-                "1 submitted", post("ask", dict(question="How many submitted?"))
-            )
             with Session() as db:
                 uid = db.query(User).filter_by(email=auth["email"]).one().id
             with patch(

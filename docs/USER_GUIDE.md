@@ -23,7 +23,7 @@ In **My resumes**, keep the source files you want to compare, such as an enginee
 1. Open **Technical jobs** or **Sales jobs** and choose **Refresh feeds**. The app searches configured public Greenhouse and Lever boards for relevant India openings. Configure comma-separated board names with `GREENHOUSE` and `LEVER` in `.env`. Restart after changing settings. Pay stays undisclosed when the employer gives no figure.
 2. Edit **Board keywords** to search HiringCafe, Glassdoor, LinkedIn, Indeed, Naukri, Foundit, Shine, TimesJobs, Google Careers or Amazon Jobs. For Wellfound, Internshala, Cutshort, YC Startups, Unstop, Freshersworld, Apna, Weekday, Hirist or iimjobs, choose **Copy**, expand **Browse 10 more sites** and paste the keywords on the site. Some sites reset filters or require sign-in. Use **Import URL** with the employer link. Enter the description and details manually for unsupported sites. Only supported employer feeds can verify an opening automatically.
 3. Bookmark a job to move it into Applications. Open it to change stages, use Edit for dates, recruiter, pay and notes, or log responses in History. Stage changes only update your records. They never submit anything. Calendar suggests a follow-up seven days after an application without a recorded response. Notifications are in-app. Find closed postings in **Expired**.
-4. Open a role to prepare its PDF automatically. Review **Suggested resume changes** and **Prepare**. Record the version actually used. Drafts supports job description review, cover letters, application evidence, recruiter messages and follow-ups. Review and send manually.
+4. Open a role and choose **Resume advice** to compare original uploads and review suggested edits. Record the file actually used in the application.
 
 ## Applied jobs
 
@@ -43,7 +43,8 @@ Each role appears in one category. Titles containing sales, business development
 | Stale or Unverified | No recent confirmation, failed feed, changed vacancy details or unsupported link. Hidden. |
 | Flagged | Potentially risky posting detected by the content checks. Hidden. |
 
-Search, Overview recommendations and the assistant's general job recommendations use verified roles. The tracker retains saved applications, manual records, notes and past stages. New manual entries default to Saved. Find them under **Applications**, then choose **Check posting**. For supported links use **Edit → Import** to retrieve the employer's exact title, company, location, URL and description if the record differs. Unsupported boards can be tracked manually. External job board searches open independent websites with their own results.
+
+Search and Overview recommendations use verified roles. The tracker retains saved applications, manual records, notes and past stages. New manual entries default to Saved. Find them under **Applications**, then choose **Check posting**. For supported links use **Edit → Import** to retrieve the employer’s title, company, location, URL and description.
 
 Leave the app running with automatic discovery enabled to renew checks shortly before the six-hour window ends. If results are empty, refresh the feeds and check unavailable board names. A posting may close between scans. Deadlines written in unusual formats, employer hiring freezes and eligibility rules cannot always be detected. Verify the original employer page. Before desktop autofill Orbit requests the individual posting again and stops on missing, changed or unconfirmed details. A listing's availability does not guarantee personal eligibility.
 
@@ -71,20 +72,11 @@ If no keywords are recognized, the keyword component receives 15 points. Without
 
 Neither score predicts a hiring decision. Check graduation dates, work authorization, location and eligibility on the employer page.
 
-## Choosing and tailoring a resume
+## Choosing a resume
 
-1. With two or more source files, use **My resumes → Best resume by role** to choose a verified opening. The same comparison appears inside job details. Expand **Compare resumes** to review matches, gaps and suggested edits for every file. Ties are shown explicitly. Automatically generated PDFs are excluded. Legacy files saved before version tracking are treated as sources.
-2. Orbit prepares a PDF from the saved profile when you open a job with a description. To use another source, choose **Tailor this resume** in its comparison. This preserves the selected file's experience and your saved contact details. Use **Use saved profile** to switch back. Autofill answers always come from the saved profile and application settings. Check that they agree with the selected PDF.
-3. Technical versions emphasize skills, engineering work and relevant projects. Sales versions give more space to communication, coordination and customer-facing evidence. The generator ranks source material locally. The employer description supplies the target and ranking criteria. Suggestions are shown separately and require your review. Correct the saved profile or upload a revised document to include new verified details.
-4. **Download tailored PDF** and confirm the attachment selector. Reopening an unchanged role reuses the PDF. A changed description, category, profile or source can create a new version. Original files and recorded application versions remain available. If input is missing, add a description or save resume details first. For a previously applied role with a recorded version, that version stays selected. **Record as used** updates your tracker manually.
+Open a job with a description and choose **Resume advice**. Orbit compares your original uploads and ranks them by relevance. Review each file’s matching evidence, missing requirements and suggested changes.
 
-**Preview PDF** opens the generated version in a new tab. Match its number with the attachment in Chrome. The template uses serif text, ruled headings, a two-column contact block, grouped skills and numbered projects. It keeps the heading order for both tracks and prioritizes relevant work within sections. Verify long links, dates and page breaks. To recover skill labels and paired GitHub and Live project links from an older upload, upload the original text-based PDF again and review its extracted details. Existing versions remain unchanged.
-
-### Education and page spacing
-
-In **My resumes**, put each qualification on a separate line. For example, enter `Bachelor of Science, Example College Expected 2028`. A separate school line also works. Put grades such as `CGPA: 8.5/10` directly below the school. Check the dates and qualifications in **Preview PDF**. The renderer adjusts font size and spacing within readable limits. Very short profiles may still have whitespace, and longer ones can span multiple pages.
-
-Reopen the job to generate a fresh preview after a layout update. Match the new PDF number when choosing the attachment. Existing PDFs and recorded attachments remain unchanged.
+Choose **Use this resume** to select an original for the application. Edit the file yourself and upload the revised version in **Resume library** if you want to use it. Orbit does not generate a new PDF.
 
 ## Apply and review
 
@@ -92,9 +84,9 @@ Reopen the job to generate a fresh preview after a layout update. Match the new 
 
 **Apply** and **Open listing** open the employer page in a new tab. Neither button starts autofill. The Chrome extension also works on forms you open outside Orbit.
 
-1. Sign in to Orbit in your regular desktop Chrome profile. Under a verified job, click **Download Orbit for Chrome · v4.1**. Extract the ZIP to a folder you will keep. To update an existing unpacked extension, replace its files in the same folder and click **Reload** on its card in Chrome Extensions. Refresh any form tab before starting work if it still has the previous version active.
+1. Sign in to Orbit in your regular desktop Chrome profile. Under a verified job, click **Download Orbit for Chrome · v4.2**. Extract the ZIP to a folder you will keep. To update an existing unpacked extension, replace its files in the same folder and click **Reload** on its card in Chrome Extensions. Refresh any form tab before starting work if it still has the previous version active.
 2. Visit `chrome://extensions`, disable older versions of Orbit, enable Developer mode, choose **Load unpacked** and select the folder containing `manifest.json`. Pin **Orbit · Review & Fill** from Chrome’s Extensions menu.
-3. Save your contact details and application answers in **My resumes**. For a job-specific PDF, open the job in Orbit and wait for the tailored version to appear.
+3. Save your contact details and application answers in **My resumes**. Use Resume advice to compare original files before selecting an attachment.
 4. Open a form on an HTTPS site you trust. Click the Orbit toolbar icon and check the site and account. Clear any groups you want to skip. Education and work includes CGPA and coding ratings. Job answers includes availability and eligibility. Select a resume by number only if you want to share it. **No attachment** is the default. **Copy phone** and **Copy email** put only that value on the system clipboard.
 5. Choose **Start filling**. Orbit fills recognized empty fields once on the active page. Review the results and complete remaining questions manually. On a new page or later form step, open Orbit and choose **Start filling** again.
 
@@ -116,7 +108,7 @@ In **My resumes → Application autofill**, save your school, degree, most recen
 
 ### Review the employer form
 
-Open a verified listing and review its requirements and **Saved answers**. Change or remove the attachment before pressing **Apply**. The fallback resume is available when automatic tailoring is unavailable. Apply opens a local Chromium window and fills recognized blank fields. Only use where permitted. The employer site may save information immediately. Keep the window open, review every field and attachment and submit personally. If a separate form is hidden on the same page, open it within one minute. Authentication, verification, unsupported forms, restricted sites and remaining questions require manual action.
+Open a verified listing and review its requirements and **Saved answers**. Change or remove the attachment before pressing **Apply**. Choose an original resume or no attachment. Apply opens a local Chromium window and fills recognized blank fields. Only use where permitted. The employer site may save information immediately. Keep the window open, review every field and attachment and submit personally. If a separate form is hidden on the same page, open it within one minute. Authentication, verification, unsupported forms, restricted sites and remaining questions require manual action.
 
 The job panel shows autofill progress and a summary of the most recent attempt for up to ten minutes. Orbit reads back the fields after filling. The confirmation count reflects visible form state and selected attachments. It cannot guarantee employer acceptance. Orbit logs a preparation event and never marks the job applied automatically.
 

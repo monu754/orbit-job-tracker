@@ -26,8 +26,8 @@ from sqlalchemy.exc import IntegrityError
 from . import email_codes
 from .answers import Answers, application_profile, defaults
 from .apply import application_data, destination, launch, progress
-from .assistant import answer, classify_sections
-from .comparison import compare, tailoring_profile
+from .assistant import classify_sections
+from .comparison import compare
 from .db import (
     ApplicationDefaults,
     Event,
@@ -44,7 +44,6 @@ from .discovery import import_url, is_sales
 from .matching import MODEL, assess, evidence
 from .resume import extract, parse
 from .service import Fields, record, running, scan, scheduler
-from .tailoring import ensure_version, preview_version, revision, suggestions
 from .verification import recheck, status
 
 
@@ -244,7 +243,6 @@ def state(u=Depends(current), db=Depends(database)):
     def rows(table):
         return db.query(table).filter_by(owner=u.id).order_by(table.id.desc())
 
-    combined = tailoring_profile(db, u)
     return dict(
         email=u.email,
         profile=u.profile,
@@ -262,11 +260,6 @@ def state(u=Depends(current), db=Depends(database)):
                 match=j.match,
                 created=j.created,
                 sales=is_sales(j.fields),
-                tailorKey=revision(combined, j.fields)
-                if combined.get("name")
-                and evidence(combined)
-                and j.fields.get("description", "").strip()
-                else None,
                 availability=(availability := status(j.fields, j.match)),
                 applyUrl=destination(j.fields, j.match)
                 if availability == "Verified"
@@ -336,8 +329,6 @@ def fill_status(id: int, u=Depends(current), db=Depends(database)):
 
 class ApplyRequest(BaseModel):
     resume: int | None = None
-    source: int | None = None
-    tailorKey: str | None = None
     destination: str
 
 
@@ -372,15 +363,7 @@ def apply_job(
     if not u.profile.get("name"):
         raise HTTPException(422, "Save your profile first.")
     prefs = defaults(db, u)
-    chosen = j.fields.get("resume") or prefs.get("resume")
-    selected = tailoring_profile(db, u, data.source)
-    if data.source is not None and not data.tailorKey:
-        raise HTTPException(409, "Review this tailored PDF first.")
-    if data.tailorKey is not None and data.tailorKey != revision(selected, j.fields):
-        raise HTTPException(
-            409,
-            "The job or profile changed. Reopen this job to review the updated resume.",
-        )
+    chosen = data.resume
     available = recheck(j)
     db.commit()
     if available != "Verified" or destination(j.fields, j.match) != url:
@@ -388,13 +371,7 @@ def apply_job(
             409,
             "Unable to reconfirm this posting. Autofill stopped. Refresh feeds or check the original listing.",
         )
-    temporary = None
-    if "resume" in data.model_fields_set:
-        chosen = data.resume
-    elif data.tailorKey is not None:
-        temporary = preview_version(u, j, selected)
-        chosen = None
-    resume = temporary or (owned(db, Resume, chosen, u) if chosen is not None else None)
+    resume = owned(db, Resume, chosen, u) if chosen is not None else None
     fields = application_profile(
         u.profile, prefs, j.fields.get("location", ""), j.fields.get("verification")
     )
@@ -554,45 +531,6 @@ def recommendations(id: int, u=Depends(current), db=Depends(database)):
     return compare(db, u, j)
 
 
-@app.post("/api/tailor/{id}/preview")
-def preview_tailor(id: int, source: int | None = None, u=Depends(current), db=Depends(database)):
-    import base64
-
-    job = owned(db, Job, id, u)
-    selected = tailoring_profile(db, u, source)
-    v = preview_version(u, job, selected)
-    match = assess(selected, job.fields) if source is not None else job.match
-    return dict(name=v.name, pdf=base64.b64encode(v.data).decode("ascii"),
-                highlights=v.highlights, suggestions=suggestions(selected, job, v.highlights, match["missing"]),
-                baseKey=revision(tailoring_profile(db, u), job.fields), source=source, revision=v.revision)
-
-
-@app.post("/api/tailor/{id}")
-def tailor(
-    id: int,
-    details: bool = False,
-    source: int | None = None,
-    expected: str | None = None,
-    u=Depends(current),
-    db=Depends(database),
-):
-    j = owned(db, Job, id, u)
-    selected = tailoring_profile(db, u, source)
-    if expected is not None and expected != revision(selected, j.fields):
-        raise HTTPException(409, "The profile or job changed. Review the new preview first.")
-    v = ensure_version(db, u, j, selected)
-    if details:
-        match = assess(selected, j.fields) if source is not None else j.match
-        return dict(
-            id=v.resume,
-            name=db.get(Resume, v.resume).name,
-            highlights=v.highlights,
-            suggestions=suggestions(selected, j, v.highlights, match["missing"]),
-            baseKey=revision(tailoring_profile(db, u), j.fields),
-            source=source,
-            revision=v.revision,
-        )
-    return v.resume
 
 
 @app.get("/api/resumes/{id}")
@@ -627,26 +565,3 @@ def delete_resume(id: int, u=Depends(current), db=Depends(database)):
     db.commit()
 
 
-class Prompt(BaseModel):
-    job: int | None = None
-    kind: str = "Search"
-    question: str = Field(default="", max_length=2000)
-    cloud: bool = False
-
-
-@app.post("/api/ask")
-def ask(data: Prompt, u=Depends(current), db=Depends(database)):
-    j = owned(db, Job, data.job, u) if data.job else None
-    try:
-        return answer(
-            u.profile,
-            db.query(Job).filter_by(owner=u.id).all(),
-            j,
-            data.kind,
-            data.question,
-            data.cloud,
-        )
-    except Exception:
-        raise HTTPException(
-            502, "Assistant unavailable. Check model settings or try local mode."
-        )

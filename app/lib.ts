@@ -32,7 +32,6 @@ export type Job = {
   } | null;
   sales: boolean;
   category?: "auto" | "sales" | "technical";
-  tailorKey: string | null;
   applyUrl?: string;
   id: number;
   title: string;

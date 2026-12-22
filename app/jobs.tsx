@@ -790,70 +790,29 @@ function FillSummary({ report }: { report: FillReport }) {
     </div>
   );
 }
-type TailoredInfo = {
-  baseKey: string;
-  source: number | null;
-  suggestions: string[];
-  id?: number;
-  pdf?: string;
-  previewUrl?: string;
-  name: string;
-  revision: string;
-  highlights: {
-    track: string;
-    skills: string[];
-    projects: string[];
-    lead: string;
-    sources?: string[];
-    projectSources?: Record<string, string[]>;
-    generatedSummary?: boolean;
-  };
-};
 export function JobPanel({ job, edit }: { job: Partial<Job>; edit: boolean }) {
   const { d, go, open, run, modal, reload, save, busy, toast } = useApp(),
     [tab, set] = useState("Match"),
-    [source, setSource] = useState<number | null>(null),
-    [choice, choose] = useState(
-      job.tailorKey && !(job.applied && job.resume)
-        ? "auto"
-        : String(job.resume ?? d.defaults.resume ?? ""),
-    ),
-    [draft, setDraft] = useState<TailoredInfo>(),
-    [problem, setProblem] = useState(""),
-    [attempt, retry] = useState(0),
+    [choice, choose] = useState(String(job.resume ?? d.defaults.resume ?? "")),
     [report, setReport] = useState<FillReport | null>(null);
   useEffect(() => {
-    if (edit || !job.id || !job.tailorKey) return;
-    let stopped = false;
-    let url: string | undefined;
-    setDraft(undefined);
-    setProblem("");
-    api(
-      "tailor/" + job.id + "/preview" + (source ? "?source=" + source : ""),
-      {},
-    )
-      .then((info: TailoredInfo) => {
-        if (stopped) return;
-        if (info.baseKey !== job.tailorKey) {
-          setProblem("The job changed. Reopen it to review the new PDF.");
-        } else {
-          const bytes = Uint8Array.from(atob(info.pdf || ""), (c) =>
-            c.charCodeAt(0),
-          );
-          url = URL.createObjectURL(
-            new Blob([bytes], { type: "application/pdf" }),
-          );
-          setDraft({ ...info, pdf: undefined, previewUrl: url });
-        }
-      })
-      .catch((e) => {
-        if (!stopped) setProblem(e.message);
-      });
-    return () => {
-      stopped = true;
-      if (url) URL.revokeObjectURL(url);
+    if (edit || !job.id) return;
+    const read = () => {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("job") !== String(job.id)) return;
+      const value = params.get("tab");
+      set(
+        value === "resume"
+          ? "Resume advice"
+          : value === "history"
+            ? "History"
+            : "Match",
+      );
     };
-  }, [edit, job.id, job.tailorKey, attempt, source]);
+    read();
+    window.addEventListener("popstate", read);
+    return () => window.removeEventListener("popstate", read);
+  }, [edit, job.id]);
   useEffect(() => {
     if (hosted || edit || !job.id || !job.applyUrl) return;
     let stopped = false,
@@ -881,19 +840,11 @@ export function JobPanel({ job, edit }: { job: Partial<Job>; edit: boolean }) {
   if (edit) return <Editor job={job} />;
   const j = job as Job,
     m = j.match;
-  const tailored =
-    draft?.baseKey === j.tailorKey && draft?.source === source
-      ? draft
-      : undefined;
-  const auto = choice === "auto" && !!j.tailorKey;
-  const version = auto ? tailored?.id : Number(choice) || undefined;
-  const file = auto ? tailored : d.resumes.find((r) => r.id === version);
-  const waiting = auto && !tailored;
+  const version = Number(choice) || undefined;
+  const file = d.resumes.find((r) => r.id === version && !r.generated);
   const canApply = verified(j) && !!(hosted ? j.url : j.applyUrl);
   const applyRequest = {
-    ...(auto
-      ? { tailorKey: tailored?.revision, source }
-      : { resume: file?.id ?? null }),
+    resume: file?.id ?? null,
     destination: j.applyUrl,
   };
   return (
@@ -1017,138 +968,22 @@ export function JobPanel({ job, edit }: { job: Partial<Job>; edit: boolean }) {
       <section className="applyBox">
         <ResumeComparison
           job={j}
-          source={source}
-          onPick={(id) => {
-            setSource(id);
-            choose("auto");
-          }}
+          onPick={(id) => choose(String(id ?? ""))}
+          source={file?.id ?? null}
         />
-        {!j.tailorKey ? (
-          <small>
-            {!j.description.trim()
-              ? "Add a job description in Edit to tailor your resume automatically."
-              : "Save your name and resume details in My resumes to enable automatic tailoring."}
-          </small>
-        ) : problem ? (
-          <div className="warning">
-            {problem}{" "}
-            <button className="link" onClick={() => retry((n) => n + 1)}>
-              Retry
-            </button>
-          </div>
-        ) : tailored ? (
-          <div className="resumeNote">
-            <div className="row wrap">
-              <strong>
-                {tailored.highlights.track} resume ·{" "}
-                {tailored.id ? "Saved" : "Temporary preview"}
-              </strong>
-              <a
-                className="link"
-                target="_blank"
-                rel="noreferrer"
-                href={tailored.previewUrl}
-              >
-                <ArrowUpRight />
-                Preview PDF
-              </a>
-              <a
-                className="link"
-                href={tailored.previewUrl}
-                download={tailored.name}
-              >
-                <FileText />
-                Download tailored PDF
-              </a>
-              <button
-                className="outline"
-                disabled={busy || !!tailored.id}
-                onClick={() =>
-                  run(async () => {
-                    const saved: TailoredInfo = await api(
-                      "tailor/" +
-                        j.id +
-                        "?details=true&expected=" +
-                        tailored.revision +
-                        (source ? "&source=" + source : ""),
-                      {},
-                    );
-                    setDraft({ ...tailored, id: saved.id });
-                    await reload();
-                  }, "Resume saved to My resumes")
-                }
-              >
-                {tailored.id ? "Saved to resumes" : "Save to My resumes"}
-              </button>
-            </div>
-            {tailored.highlights.skills.length > 0 && (
-              <small>{tailored.highlights.skills.join(" · ")}</small>
-            )}
-            {!!tailored.highlights.sources?.length && (
-              <details>
-                <summary>
-                  Original resumes reviewed ·{" "}
-                  {tailored.highlights.sources.length}
-                </summary>
-                <small>{tailored.highlights.sources.join(" · ")}</small>
-                {Object.entries(tailored.highlights.projectSources || {}).map(
-                  ([project, files]) => (
-                    <small key={project} className="block">
-                      {project}
-                      {files.length
-                        ? " · " + files.join(", ")
-                        : " · Saved profile"}
-                    </small>
-                  ),
-                )}
-              </details>
-            )}
-            {tailored.highlights.generatedSummary && (
-              <small>
-                Professional summary generated from the selected evidence.
-              </small>
-            )}
-            <details open={tab === "Prepare"}>
-              <summary>
-                Suggested resume changes · {tailored.suggestions.length}
-              </summary>
-              <ul className="suggestions">
-                {tailored.suggestions.map((item) => (
-                  <li key={item}>{item}</li>
-                ))}
-              </ul>
-              <button className="link" onClick={() => go("My resumes")}>
-                Edit profile evidence
-              </button>
-            </details>
-          </div>
-        ) : (
-          <small aria-live="polite">
-            Tailoring your resume to this job description…
-          </small>
-        )}
         <div className="row wrap">
           <label>
-            Resume to attach
+            Original resume to attach
             <select
-              value={auto ? "auto" : version || ""}
+              value={version || ""}
               onChange={(e) => choose(e.target.value)}
             >
-              {j.tailorKey && (
-                <option value="auto">
-                  {source
-                    ? "Tailored from upload #" + source
-                    : "Automatic · Tailored from saved profile"}
-                </option>
-              )}
               <option value="">No attachment</option>
               {d.resumes
-                .filter(
-                  (r) => r.id !== tailored?.id || (r.id === version && !auto),
-                )
+                .filter((r) => !r.generated)
                 .map((r) => (
                   <option key={r.id} value={r.id}>
-                    {r.id === j.resume ? "Recorded · " : ""}#{r.id} · {r.name}
+                    {r.name}
                   </option>
                 ))}
             </select>
@@ -1161,15 +996,12 @@ export function JobPanel({ job, edit }: { job: Partial<Job>; edit: boolean }) {
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                <ArrowUpRight />
-                Apply
+                <ArrowUpRight /> Apply
               </a>
             ) : (
               <button
                 className="primary"
-                disabled={
-                  busy || waiting || !!report?.pending || !d.profile.name
-                }
+                disabled={busy || !!report?.pending || !d.profile.name}
                 onClick={() =>
                   run(async () => {
                     try {
@@ -1184,8 +1016,7 @@ export function JobPanel({ job, edit }: { job: Partial<Job>; edit: boolean }) {
                   }, "Autofill started. Review the browser before submitting.")
                 }
               >
-                <ShieldCheck />
-                Apply
+                <ShieldCheck /> Apply
               </button>
             ))}
         </div>
@@ -1272,14 +1103,22 @@ export function JobPanel({ job, edit }: { job: Partial<Job>; edit: boolean }) {
         )}
       </section>
       <div className="tabs">
-        {["Match", "Prepare", "Drafts", "History"].map((t) => (
-          <button
+        {["Match", "Resume advice", "History"].map((t, i) => (
+          <a
             className={tab === t ? "selected" : ""}
             key={t}
-            onClick={() => set(t)}
+            href={
+              "/job?job=" + j.id + "&tab=" + ["match", "resume", "history"][i]
+            }
+            onClick={(e) => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+              e.preventDefault();
+              window.history.pushState(null, "", e.currentTarget.href);
+              set(t);
+            }}
           >
             {t}
-          </button>
+          </a>
         ))}
       </div>
       {tab === "Match" ? (
@@ -1315,72 +1154,12 @@ export function JobPanel({ job, edit }: { job: Partial<Job>; edit: boolean }) {
             {j.description || "Edit to add the full description."}
           </p>
         </>
-      ) : tab === "Prepare" ? (
-        <>
-          <h3>Resume review</h3>
-          {tailored && (
-            <div className="resumeNote">
-              <p>
-                Orbit ranked your saved skills and experience against the{" "}
-                {j.title} description. Review the PDF before use.
-              </p>
-              {!!tailored.highlights.projects.length && (
-                <p>
-                  <strong>Selected projects</strong> ·{" "}
-                  {tailored.highlights.projects.join(" · ")}
-                </p>
-              )}
-              {tailored.highlights.lead && (
-                <p>
-                  <strong>Highlighted experience</strong> ·{" "}
-                  {tailored.highlights.lead}
-                </p>
-              )}
-              {!auto && (
-                <button className="outline" onClick={() => choose("auto")}>
-                  Use tailored PDF
-                </button>
-              )}
-            </div>
-          )}
-          {file && (
-            <div className="row wrap">
-              <a
-                className="link"
-                href={auto ? tailored?.previewUrl : "/api/resumes/" + version}
-                download={auto ? tailored?.name : undefined}
-              >
-                Download selected
-              </a>
-              {version && (
-                <button
-                  className="link"
-                  onClick={() =>
-                    run(async () => {
-                      await save({ ...j, resume: version });
-                    }, "Version recorded")
-                  }
-                >
-                  Record as used
-                </button>
-              )}
-            </div>
-          )}
-          <h3>Orbit for Chrome</h3>
-          {hosted && (
-            <a href="/api/extension" download>
-              Download the Orbit extension
-            </a>
-          )}
-          <p>
-            Sign in to Orbit in the same Chrome profile. On any supported HTTPS
-            form, open the extension, check the site and click Start filling. No
-            preparation step is required. Select the PDF by name in the popup to
-            include it.
-          </p>
-        </>
-      ) : tab === "Drafts" ? (
-        <Assistant job={j} />
+      ) : tab === "Resume advice" ? (
+        <ResumeComparison
+          job={j}
+          onPick={(id) => choose(String(id ?? ""))}
+          source={file?.id ?? null}
+        />
       ) : (
         <>
           <p className="pre">
@@ -1443,108 +1222,5 @@ export function JobPanel({ job, edit }: { job: Partial<Job>; edit: boolean }) {
         </>
       )}
     </div>
-  );
-}
-export function Assistant({ job }: { job?: Job }) {
-  const { d, run, busy } = useApp(),
-    [question, ask] = useState(""),
-    [kind, set] = useState(job ? "Cover letter" : "Search"),
-    [answer, show] = useState(""),
-    [cloud, toggle] = useState(false);
-  const suggest = [
-    "Which jobs should I prioritize?",
-    "What skills am I missing?",
-    "How many applications have I submitted?",
-  ];
-  return (
-    <section className={job ? "stack" : "panel pad stack"}>
-      <h2>
-        <Sparkles className="accent" />
-        {job ? "Application drafts" : "Ask Orbit"}
-      </h2>
-      {job ? (
-        <select
-          value={kind}
-          onChange={(e) => {
-            set(e.target.value);
-            show("");
-          }}
-        >
-          {[
-            "Cover letter",
-            "JD review",
-            "Recruiter message",
-            "Application answer",
-            "Follow-up email",
-            "LinkedIn follow-up",
-          ].map((k) => (
-            <option key={k}>{k}</option>
-          ))}
-        </select>
-      ) : (
-        <div className="row wrap">
-          {suggest.map((s) => (
-            <button className="outline" key={s} onClick={() => ask(s)}>
-              {s}
-            </button>
-          ))}
-        </div>
-      )}
-      {(!job || kind === "Application answer") && (
-        <textarea
-          placeholder="Enter your question"
-          value={question}
-          onChange={(e) => ask(e.target.value)}
-        />
-      )}
-      {d.cloud && (
-        <label className="row">
-          <input
-            type="checkbox"
-            checked={cloud}
-            onChange={() => toggle(!cloud)}
-          />
-          Share profile and job context with configured AI provider
-        </label>
-      )}
-      <button
-        className="primary"
-        disabled={
-          busy || ((!job || kind === "Application answer") && !question.trim())
-        }
-        onClick={() =>
-          run(async () =>
-            show(await api("ask", { job: job?.id, kind, question, cloud })),
-          )
-        }
-      >
-        {job ? "Generate draft" : "Ask Orbit"}
-        <Sparkles />
-      </button>
-      <small>
-        {cloud
-          ? "Cloud generation"
-          : "Local mode · resume extracts, templates and job search"}
-        . Review all text. Nothing is sent to employers.
-      </small>
-      {answer && (
-        <>
-          <textarea
-            rows={13}
-            value={answer}
-            onChange={(e) => show(e.target.value)}
-          />
-          <button
-            className="outline"
-            onClick={() =>
-              run(() => navigator.clipboard.writeText(answer), "Copied")
-            }
-          >
-            <Copy />
-            Copy text
-          </button>
-        </>
-      )}
-    </section>
   );
 }

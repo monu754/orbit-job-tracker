@@ -14,7 +14,7 @@ Orbit brings those decisions into one workspace, from the first search through t
 | --- | --- |
 | Old listings compete with live opportunities | Checks configured Greenhouse and Lever feeds, hides unconfirmed results and moves closed or overdue roles to **Expired** while retaining history. |
 | Technical and sales searches need different criteria | Separates the two feeds and highlights up to seven early-career matches per category with fit scores, eligibility warnings and pay when disclosed. |
-| Different resumes suit different roles | Compares uploaded resumes with a job description, lists evidence and gaps, and prepares a tailored PDF for review. |
+| Different resumes suit different roles | Compares original resumes with a job description and lists evidence, gaps and suggested edits. |
 | Application forms repeat the same questions | Reuses saved answers on compatible forms when desktop autofill is enabled. The applicant reviews the form and handles consent, signatures and submission. |
 | Follow-ups and attachments get lost | Tracks stages, notes, resume versions and interview dates, and suggests a follow-up after seven days without a response. |
 
@@ -60,7 +60,7 @@ npm run build
 2. Choose **Create account**. Enter your email and a password of 10–200 characters. Hosted Orbit checks your email with a six-digit code first. A fresh installation has no preset account.
 3. Try **Add application** with company `Example Labs`, role `Software Engineering Intern` and description `Build a Python API and write SQL queries.` Leave the URL blank and choose **Save application**.
 4. Open **Applications**. The example should appear as **Saved** and remain there after a browser refresh. Manual records without verification stay out of the verified feed. This check requires no employer account or submission.
-5. In **My resumes**, upload a text-based PDF or DOCX, review the extracted details and choose **Save profile & recalculate**. Open the saved role to review the tailored PDF and suggested changes.
+5. In **My resumes**, upload a text-based PDF or DOCX, review the extracted details and choose **Save profile & recalculate**. Open the saved role to review the original resume recommendations and suggested changes.
 6. To find real openings, go to **Technical jobs** or **Sales jobs** and choose **Refresh feeds**. Open a match to check the employer's requirements and compare your resumes.
 
 ### Profile and custom autofill
@@ -82,11 +82,11 @@ After setup, run **one** command from the project root.
 
 The launcher starts both servers, opens the browser and stops both when you press **Ctrl+C** in its terminal. If Orbit is already running, reopen [the existing workspace](http://127.0.0.1:3000). Rebuild with `npm run build` after frontend changes or a change to `API_ORIGIN`. See [updating an installation](docs/DEVELOPMENT.md#updating-an-installation) for dependency changes.
 
-## Search, tailor and review
+## Search and review resumes
 
 1. Choose **Technical jobs** or **Sales jobs**. **Refresh feeds** checks public employer listings through Greenhouse and Lever. The default list now includes Datadog, Druva, Everpure (the purestorage board), HackerRank, Anthropic, Sumo Logic, Paytm and JumpCloud. Use **Search other job boards** for 20 external sites. Expand **Browse 10 more sites** for boards that require you to paste the keywords yourself. Confirm the employer posting before using **Import URL**. External results stay separate from the verified feed.
-2. Open a saved job with a description. Orbit ranks your existing evidence against the description. **Preview PDF** opens a temporary, single-column US Letter resume. Each education record shows the qualification above the school, with dates aligned on the right. Orbit measures the text and adjusts type size and spacing to fill the page within print margins. Longer resumes can use additional pages. The filename and document omit the destination role and employer. Check the suggested changes and choose **Save to My resumes** to retain the version in Orbit. **Download tailored PDF** downloads it to your device.
-3. In hosted Orbit, **Apply** opens the employer site in a new tab. For optional autofill, [install the Chrome extension](docs/USER_GUIDE.md#hosted-orbit) and keep Orbit signed in. Check the site and account, select the field groups, and optionally choose the same PDF number you saw in Orbit. **Start filling** is the only action that writes to the form. Review any missing answers before submitting.
+2. Open a saved job and select **Resume advice**. Orbit ranks your original uploads against the job description and suggests changes you can make. Edit your chosen file and upload it in **Resume library** when ready.
+3. In hosted Orbit, **Apply** opens the employer site in a new tab. For optional autofill, [install the Chrome extension](docs/USER_GUIDE.md#hosted-orbit) and keep Orbit signed in. Check the site and account, select the field groups, and optionally choose an uploaded resume. **Start filling** is the only action that writes to the form. Review any missing answers before submitting.
 
 Use the eye button next to any password field to check the value. Each field starts masked and toggles independently.
 
@@ -100,7 +100,6 @@ Use **Mark as applied** in the job details after sending the form yourself. **Ap
 | --- | --- |
 | Local semantic matching | Run `.\.venv\Scripts\python.exe backend/model_setup.py` once and restart. Without the download, Orbit uses keyword and text overlap. |
 | Desktop **Apply** | Run `npx playwright install chromium`, set `ORBIT_LOCAL_APPLY=1` in your local `.env` and restart. Review [what gets filled](docs/USER_GUIDE.md#apply-and-review) first. |
-| Cloud-assisted drafts | Configure a compatible endpoint and key in `.env` and opt in for each use. See [configuration](docs/DEVELOPMENT.md#configuration) for the data shared. |
 
 **Orbit never submits an application.** An employer site can save data as soon as a field is filled or a file is attached. Check the destination, resume, answers and permissions before using Apply. NDA signatures and consent remain manual.
 

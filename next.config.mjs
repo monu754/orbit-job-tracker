@@ -1,6 +1,6 @@
 const hosted = process.env.NEXT_PUBLIC_ORBIT_HOSTED === "1";
 
-export default hosted ? { output: "export", devIndicators: false } : {
+export default hosted ? { output: "export", trailingSlash: true, devIndicators: false } : {
   devIndicators: false,
   async rewrites() {
     return [

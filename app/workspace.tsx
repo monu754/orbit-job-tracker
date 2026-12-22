@@ -1,4 +1,6 @@
 import { useState } from "react";
+import Link from "next/link";
+import { sectionPath } from "./routes";
 import { ResumeComparison } from "./comparison";
 import {
   ChevronLeft,
@@ -513,38 +515,41 @@ function CustomAnswers() {
   );
 }
 
-export function Resumes() {
+export function Resumes({ section }: { section: string }) {
   const { d, run, reload, busy } = useApp(),
     [selected, setSelected] = useState(0),
     [p, set] = useState<Profile>(d.profile),
     [review, mark] = useState(false),
-    [cloud, toggle] = useState(false),
-    [section, setSection] = useState("Profile");
+    [cloud, toggle] = useState(false);
   const jobs = d.jobs.filter(verified).sort((a, b) => rank(b) - rank(a));
   const job = jobs.find((j) => j.id === selected) ?? jobs[0];
   const upload = (files: File[]) => {
     if (!files.length) return;
-    void run(async () => {
-      let first = true;
-      const failed: string[] = [];
-      for (const file of files) {
-        const fd = new FormData();
-        fd.append("file", file);
-        try {
-          const result = await api("parse?cloud=" + cloud, fd);
-          if (first) {
-            set(result);
-            mark(true);
-            setSection("Profile");
-            first = false;
+    void run(
+      async () => {
+        let first = true;
+        const failed: string[] = [];
+        for (const file of files) {
+          const fd = new FormData();
+          fd.append("file", file);
+          try {
+            const result = await api("parse?cloud=" + cloud, fd);
+            if (first && section === "Profile") {
+              set(result);
+              mark(true);
+              first = false;
+            }
+          } catch (e) {
+            failed.push(file.name + " · " + (e as Error).message);
           }
-        } catch (e) {
-          failed.push(file.name + " · " + (e as Error).message);
         }
-      }
-      await reload();
-      if (failed.length) throw Error(failed.join(" · "));
-    }, "Uploads saved. Review the first file in Profile.");
+        await reload();
+        if (failed.length) throw Error(failed.join(" · "));
+      },
+      section === "Profile"
+        ? "Uploads saved. Review extracted details in Profile."
+        : "Resumes saved to library",
+    );
   };
   const uploadButton = (
     <label className="outline upload">
@@ -565,14 +570,14 @@ export function Resumes() {
     <div className="profileWorkspace">
       <div className="profileNav" aria-label="Profile sections">
         {["Profile", "Resume library", "Autofill"].map((name) => (
-          <button
+          <Link
             key={name}
             className={section === name ? "selected" : ""}
-            aria-pressed={section === name}
-            onClick={() => setSection(name)}
+            aria-current={section === name ? "page" : undefined}
+            href={sectionPath(name === "Profile" ? "My resumes" : name)}
           >
             {name}
-          </button>
+          </Link>
         ))}
       </div>
       {section === "Profile" && (
@@ -717,11 +722,11 @@ export function Resumes() {
             </section>
           )}
           <section className="panel pad stack">
-            <h2>Resume versions</h2>
+            <h2>Resume library</h2>
             {uploadButton}
             <p>
-              Open a job to tailor a PDF. Match its version number with the one
-              in the Orbit extension before attaching it.
+              Open a job to compare original resumes and review suggested
+              improvements. Upload a revised file after editing it.
             </p>
             {d.resumes.map((r) => (
               <div className="resumeVersionRow" key={r.id}>
@@ -730,8 +735,8 @@ export function Resumes() {
                   <div>
                     {r.name}
                     <small>
-                      {r.generated ? "Tailored" : "Source"} #{r.id} ·{" "}
-                      {fmt(r.created)}
+                      {r.generated ? "Previously generated" : "Original"} #
+                      {r.id} · {fmt(r.created)}
                     </small>
                   </div>
                   <Download />

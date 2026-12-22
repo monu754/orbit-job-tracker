@@ -1,13 +1,10 @@
 """Compare source files with one consistent job vocabulary across all versions."""
 
-from fastapi import HTTPException
-
 from .db import Resume, ResumeProfile, Tailored
 from .discovery import is_sales
 from .matching import MODEL, SALES_TERMS, embed, evidence
 from .resume import TERMS, contains, extract, parse
-from .tailoring import blocks, build_plan, suggestions, tokens
-import re
+from .tailoring import build_plan, suggestions, tokens
 
 
 def sources(db, owner):
@@ -31,74 +28,6 @@ def parsed(db, row):
         return {}
 
 
-def selected_profile(db, user, source):
-    if source is None:
-        return user.profile
-    row = sources(db, user.id).filter(Resume.id == source).first()
-    if not row:
-        raise HTTPException(404, "Original resume not found.")
-    profile = parsed(db, row)
-    if not evidence(profile):
-        raise HTTPException(
-            422, "Review the uploaded document and its section headings first."
-        )
-    # No cross-file merging of projects or employment history.
-    return {
-        **profile,
-        "_source": source,
-        **{
-            k: user.profile.get(k, "")
-            for k in (
-                "name",
-                "email",
-                "phone",
-                "location",
-                "linkedin",
-                "github",
-                "portfolio",
-            )
-        },
-    }
-
-
-def tailoring_profile(db, user, source=None):
-    """Combine only project and skill evidence from original uploads."""
-    base = selected_profile(db, user, source)
-    originals = [(row, parsed(db, row)) for row in sources(db, user.id)]
-    if not originals:
-        return base
-    profiles = [(None, base)] + originals
-    skills = {}
-    projects = {}
-    for row, profile in profiles:
-        for skill in re.split(r"[,;\n]", profile.get("skills", "")):
-            if skill.strip():
-                skills.setdefault(skill.strip().casefold(), skill.strip())
-        for head, bullets in blocks(profile.get("projects", "")):
-            if not head:
-                continue
-            key = re.sub(r"\s+", " ", head[0].split("|")[0]).strip().casefold()
-            if key not in projects:
-                projects[key] = [head, [], []]
-            _, saved, origins = projects[key]
-            for bullet in bullets:
-                if bullet.casefold() not in {b.casefold() for b in saved}:
-                    saved.append(bullet)
-            if row and row.name not in origins:
-                origins.append(row.name)
-    project_text = []
-    for head, bullets, _ in projects.values():
-        project_text.extend(head)
-        project_text.extend("• " + bullet for bullet in bullets)
-    return {
-        **base,
-        "skills": ", ".join(skills.values()),
-        "projects": "\n".join(project_text),
-        "_projectBlocks": [[head, bullets] for head, bullets, _ in projects.values()],
-        "_combined": True,
-        "_projectSources": {key: value[2] for key, value in projects.items()},
-        "_sources": [row.name for row, profile in originals if evidence(profile)],
-    }
 
 
 def compare(db, user, job):

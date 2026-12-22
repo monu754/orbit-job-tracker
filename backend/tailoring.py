@@ -4,17 +4,9 @@ The description is a ranking query only. It cannot contribute candidate claims.
 """
 
 import hashlib
-import base64
 import json
 import re
 from functools import lru_cache
-from threading import Lock
-from types import SimpleNamespace
-
-from fastapi import HTTPException
-from sqlalchemy.exc import IntegrityError
-
-from .db import Resume, Tailored
 from .discovery import is_sales
 from .matching import MODEL, embed, evidence
 from .resume import contains
@@ -32,7 +24,6 @@ BUILD = re.compile(
     r"\b(?:python|sql|git|backend|debug\w*|fastapi|react|mobile|web|REST|code|API\w*|software|platform|mongodb|postgresql|data structures|development)\b",
     re.IGNORECASE,
 )
-GENERATE = Lock()
 
 
 def revision(p, j):
@@ -306,49 +297,3 @@ def suggestions(profile, job, highlights, missing=None):
     return prompts
 
 
-def ensure_version(db, user, job, profile=None):
-    profile = user.profile if profile is None else profile
-    if not evidence(profile) or not profile.get("name"):
-        raise HTTPException(422, "Save a profile with resume details first.")
-    if not job.fields.get("description", "").strip():
-        raise HTTPException(422, "Add a job description to tailor this resume.")
-    key = revision(profile, job.fields)
-    with GENERATE:
-        found = db.get(Tailored, (user.id, key))
-        if found:
-            return found
-        plan, highlights = build_plan(profile, job.fields)
-        name = profile["name"].strip()[:120] + " - Resume.pdf"
-        name = re.sub(r'[\\/:*?"<>|\x00-\x1f]', "-", name)
-        version = Resume(
-            owner=user.id, name=name, data=pdf_bytes(profile, job.fields, plan)
-        )
-        try:
-            db.add(version)
-            db.flush()
-            row = Tailored(
-                owner=user.id, revision=key, resume=version.id, highlights=highlights
-            )
-            db.add(row)
-            db.commit()
-            return row
-        except IntegrityError:
-            db.rollback()
-            found = db.get(Tailored, (user.id, key))
-            if found:
-                return found
-            raise
-
-
-def preview_version(user, job, profile=None):
-    """Render a temporary PDF without adding a resume to the workspace."""
-    profile = user.profile if profile is None else profile
-    if not evidence(profile) or not profile.get("name"):
-        raise HTTPException(422, "Save a profile with resume details first.")
-    if not job.fields.get("description", "").strip():
-        raise HTTPException(422, "Add a job description to tailor this resume.")
-    with GENERATE:
-        plan, highlights = build_plan(profile, job.fields)
-        name = re.sub(r'[\\/:*?"<>|\x00-\x1f]', "-", profile["name"].strip()[:120]) + " - Resume.pdf"
-        return SimpleNamespace(name=name, data=pdf_bytes(profile, job.fields, plan),
-                               highlights=highlights, revision=revision(profile, job.fields))
