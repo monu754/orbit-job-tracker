@@ -483,53 +483,65 @@ export function Resumes() {
             unchanged until you save these details.
           </div>
         )}
-        <div className="gridFields">
+        <div className="profileSections">
           {[
-            "name",
-            "year",
-            "email",
-            "phone",
-            "location",
-            "portfolio",
-            "linkedin",
-            "github",
-            "summary",
-            "education",
-            "experience",
-            "skills",
-            "projects",
-            "achievements",
-            "certifications",
-          ].map((k, i) => {
-            const props = {
-              value: p[k] || "",
-              onChange: (
-                e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
-              ) => set({ ...p, [k]: e.target.value }),
-            };
-            return (
-              <label className={i >= 8 ? "full" : ""} key={k}>
-                {k === "year"
-                  ? "Graduation year"
-                  : k === "linkedin"
-                    ? "LinkedIn"
-                    : k === "github"
-                      ? "GitHub"
-                      : k}
-                {i >= 8 ? (
-                  <textarea
-                    rows={Math.min(
-                      12,
-                      Math.max(2, Math.ceil((p[k] || "").length / 65)),
-                    )}
-                    {...props}
-                  />
-                ) : (
-                  <input required={k === "name"} {...props} />
-                )}
-              </label>
-            );
-          })}
+            [
+              "Contact details",
+              "name",
+              "year",
+              "email",
+              "phone",
+              "location",
+              "portfolio",
+              "linkedin",
+              "github",
+            ],
+            ["Professional summary", "summary"],
+            ["Education", "education"],
+            ["Experience", "experience"],
+            ["Skills", "skills"],
+            ["Projects", "projects"],
+            ["Achievements", "achievements"],
+            ["Certifications", "certifications"],
+          ].map(([title, ...keys], index) => (
+            <details key={title} open={index === 0} className="profileSection">
+              <summary>
+                <span>{title}</span>
+                <small>
+                  {keys.some((k) => !!p[k]?.trim()) ? "Added" : "Empty"}
+                </small>
+              </summary>
+              <div className="gridFields">
+                {keys.map((k) => {
+                  const long = index > 0;
+                  const props = {
+                    value: p[k] || "",
+                    onChange: (
+                      e: React.ChangeEvent<
+                        HTMLInputElement | HTMLTextAreaElement
+                      >,
+                    ) => set({ ...p, [k]: e.target.value }),
+                  };
+                  return (
+                    <label className={long ? "full" : ""} key={k}>
+                      {k === "year"
+                        ? "Graduation year"
+                        : k === "linkedin"
+                          ? "LinkedIn"
+                          : k === "github"
+                            ? "GitHub"
+                            : k}
+                      {long ? (
+                        <textarea rows={5} {...props} />
+                      ) : (
+                        <input required={k === "name"} {...props} />
+                      )}
+                    </label>
+                  );
+                })}
+              </div>
+            </details>
+          ))}
         </div>
         <button className="primary" disabled={busy}>
           Save profile & recalculate

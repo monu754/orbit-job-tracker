@@ -1,4 +1,53 @@
 @import "tailwindcss";
+
+/* Profile sections keep long resume content within the editor. */
+.profileSections {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.profileSection {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  min-width: 0;
+}
+.profileSection summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 15px;
+  font-size: 14px;
+  font-weight: 600;
+  list-style: none;
+}
+.profileSection summary::before {
+  content: "›";
+  font-size: 21px;
+  line-height: 1;
+  color: var(--green);
+}
+.profileSection[open] summary::before {
+  transform: rotate(90deg);
+}
+.profileSection summary small {
+  margin-left: auto;
+  color: var(--green);
+  background: var(--pale);
+  padding: 2px 9px;
+  border-radius: 20px;
+}
+.profileSection > .gridFields {
+  padding: 15px;
+  border-top: 1px solid var(--line);
+}
+.profileSection textarea {
+  min-height: 110px;
+  max-height: 260px;
+  resize: vertical;
+  overflow: auto;
+  line-height: 1.55;
+}
 .secretField > div {
   position: relative;
   margin-top: 7px;
@@ -1600,5 +1649,102 @@ aside button span {
   .jobMain h3 {
     white-space: normal;
     overflow-wrap: anywhere;
+  }
+}
+
+/* Shared workspace surfaces and responsive spacing */
+:root {
+  --bg: #f3f6f5;
+  --line: #dce5e1;
+  --shadow: 0 2px 8px #193b3010;
+}
+:root.dark,
+.dark {
+  --bg: #101e1c;
+  --line: #304641;
+  --shadow: 0 2px 8px #0002;
+}
+.content main {
+  width: 100%;
+}
+header {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  box-shadow: 0 1px 5px #193b3008;
+}
+.panel {
+  border-radius: 16px;
+}
+.pad {
+  padding: clamp(16px, 2vw, 26px);
+}
+.pad.stack {
+  gap: 18px;
+}
+.pad.stack > p {
+  letter-spacing: normal;
+}
+.heading {
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.heading h1 {
+  letter-spacing: -0.045em;
+}
+.gridFields {
+  min-width: 0;
+}
+.gridFields label,
+.profileSections label {
+  min-width: 0;
+}
+.gridFields input,
+.gridFields textarea,
+.gridFields select {
+  width: 100%;
+  min-width: 0;
+}
+.jobMain .truncate {
+  min-width: 0;
+}
+.jobRow {
+  transition: background 0.15s ease;
+}
+.applyBox {
+  background: var(--panel);
+}
+.profileSection summary:hover {
+  background: var(--pale);
+  border-radius: 12px;
+}
+.profileSection[open] summary {
+  border-radius: 12px 12px 0 0;
+}
+.tabs {
+  overflow-x: auto;
+}
+.dialogBody {
+  min-width: 0;
+}
+.resumeNote .row {
+  align-items: center;
+  gap: 10px;
+}
+.resumeNote .outline {
+  white-space: normal;
+}
+@media (max-width: 760px) {
+  .pad {
+    padding: 16px;
+  }
+  .profileSection > .gridFields {
+    padding: 12px;
+  }
+  .panel {
+    border-radius: 13px;
+  }
+  .applyBox {
+    padding: 12px;
   }
 }

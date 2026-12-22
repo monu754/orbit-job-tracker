@@ -4,10 +4,12 @@ The description is a ranking query only. It cannot contribute candidate claims.
 """
 
 import hashlib
+import base64
 import json
 import re
 from functools import lru_cache
 from threading import Lock
+from types import SimpleNamespace
 
 from fastapi import HTTPException
 from sqlalchemy.exc import IntegrityError
@@ -305,3 +307,17 @@ def ensure_version(db, user, job, profile=None):
             if found:
                 return found
             raise
+
+
+def preview_version(user, job, profile=None):
+    """Render a temporary PDF without adding a resume to the workspace."""
+    profile = user.profile if profile is None else profile
+    if not evidence(profile) or not profile.get("name"):
+        raise HTTPException(422, "Save a profile with resume details first.")
+    if not job.fields.get("description", "").strip():
+        raise HTTPException(422, "Add a job description to tailor this resume.")
+    with GENERATE:
+        plan, highlights = build_plan(profile, job.fields)
+        name = re.sub(r'[\\/:*?"<>|\x00-\x1f]', "-", profile["name"].strip()[:120]) + " - Resume.pdf"
+        return SimpleNamespace(name=name, data=pdf_bytes(profile, job.fields, plan),
+                               highlights=highlights, revision=revision(profile, job.fields))

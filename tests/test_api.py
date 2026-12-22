@@ -44,6 +44,22 @@ auth = dict(email=profile["email"], password="test-password-1234")
 
 
 class TestWorkspace(unittest.TestCase):
+    def test_temporary_tailoring_requires_explicit_save(self):
+        with TestClient(app, headers={"x-orbit": "1"}) as client:
+            client.post("/api/auth/register", json=dict(auth, email="preview@example.org")).raise_for_status()
+            client.post("/api/profile", json=profile).raise_for_status()
+            job_id = client.post("/api/jobs/0", json=job).json()
+            before = client.get("/api/state").json()["resumes"]
+            response = client.post(f"/api/tailor/{job_id}/preview", json={})
+            response.raise_for_status()
+            preview = response.json()
+            import base64
+            self.assertTrue(base64.b64decode(preview["pdf"]).startswith(b"%PDF"))
+            self.assertEqual(client.get("/api/state").json()["resumes"], before)
+            self.assertEqual(client.post(f"/api/tailor/{job_id}?expected=changed", json={}).status_code, 409)
+            client.post(f"/api/tailor/{job_id}?expected={preview['revision']}", json={}).raise_for_status()
+            self.assertEqual(len(client.get("/api/state").json()["resumes"]), len(before) + 1)
+
     def test_hosted_signup(self):
         from backend import main
 

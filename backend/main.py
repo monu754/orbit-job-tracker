@@ -44,7 +44,7 @@ from .discovery import import_url, is_sales
 from .matching import MODEL, assess, evidence
 from .resume import extract, parse
 from .service import Fields, record, running, scan, scheduler
-from .tailoring import ensure_version, revision, suggestions
+from .tailoring import ensure_version, preview_version, revision, suggestions
 from .verification import recheck, status
 
 
@@ -387,15 +387,13 @@ def apply_job(
             409,
             "Unable to reconfirm this posting. Autofill stopped. Refresh feeds or check the original listing.",
         )
+    temporary = None
     if "resume" in data.model_fields_set:
         chosen = data.resume
-    elif data.tailorKey is not None or (
-        j.fields.get("description", "").strip()
-        and evidence(u.profile)
-        and not (j.fields.get("applied") and j.fields.get("resume"))
-    ):
-        chosen = ensure_version(db, u, j, selected).resume
-    resume = owned(db, Resume, chosen, u) if chosen is not None else None
+    elif data.tailorKey is not None:
+        temporary = preview_version(u, j, selected)
+        chosen = None
+    resume = temporary or (owned(db, Resume, chosen, u) if chosen is not None else None)
     fields = application_profile(
         u.profile, prefs, j.fields.get("location", ""), j.fields.get("verification")
     )
@@ -555,16 +553,32 @@ def recommendations(id: int, u=Depends(current), db=Depends(database)):
     return compare(db, u, j)
 
 
+@app.post("/api/tailor/{id}/preview")
+def preview_tailor(id: int, source: int | None = None, u=Depends(current), db=Depends(database)):
+    import base64
+
+    job = owned(db, Job, id, u)
+    selected = selected_profile(db, u, source)
+    v = preview_version(u, job, selected)
+    match = assess(selected, job.fields) if source is not None else job.match
+    return dict(name=v.name, pdf=base64.b64encode(v.data).decode("ascii"),
+                highlights=v.highlights, suggestions=suggestions(selected, job, v.highlights, match["missing"]),
+                baseKey=revision(u.profile, job.fields), source=source, revision=v.revision)
+
+
 @app.post("/api/tailor/{id}")
 def tailor(
     id: int,
     details: bool = False,
     source: int | None = None,
+    expected: str | None = None,
     u=Depends(current),
     db=Depends(database),
 ):
     j = owned(db, Job, id, u)
     selected = selected_profile(db, u, source)
+    if expected is not None and expected != revision(selected, j.fields):
+        raise HTTPException(409, "The profile or job changed. Review the new preview first.")
     v = ensure_version(db, u, j, selected)
     if details:
         match = assess(selected, j.fields) if source is not None else j.match

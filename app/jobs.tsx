@@ -794,7 +794,9 @@ type TailoredInfo = {
   baseKey: string;
   source: number | null;
   suggestions: string[];
-  id: number;
+  id?: number;
+  pdf?: string;
+  previewUrl?: string;
   name: string;
   revision: string;
   highlights: {
@@ -820,12 +822,11 @@ export function JobPanel({ job, edit }: { job: Partial<Job>; edit: boolean }) {
   useEffect(() => {
     if (edit || !job.id || !job.tailorKey) return;
     let stopped = false;
+    let url: string | undefined;
+    setDraft(undefined);
     setProblem("");
     api(
-      "tailor/" +
-        job.id +
-        "?details=true" +
-        (source ? "&source=" + source : ""),
+      "tailor/" + job.id + "/preview" + (source ? "?source=" + source : ""),
       {},
     )
       .then((info: TailoredInfo) => {
@@ -833,19 +834,21 @@ export function JobPanel({ job, edit }: { job: Partial<Job>; edit: boolean }) {
         if (info.baseKey !== job.tailorKey) {
           setProblem("The job changed. Reopen it to review the new PDF.");
         } else {
-          setDraft(info);
+          const bytes = Uint8Array.from(atob(info.pdf || ""), (c) =>
+            c.charCodeAt(0),
+          );
+          url = URL.createObjectURL(
+            new Blob([bytes], { type: "application/pdf" }),
+          );
+          setDraft({ ...info, pdf: undefined, previewUrl: url });
         }
-        if (
-          info.baseKey !== job.tailorKey ||
-          !d.resumes.some((r) => r.id === info.id)
-        )
-          void reload().catch((e) => toast(e.message));
       })
       .catch((e) => {
         if (!stopped) setProblem(e.message);
       });
     return () => {
       stopped = true;
+      if (url) URL.revokeObjectURL(url);
     };
   }, [edit, job.id, job.tailorKey, attempt, source]);
   useEffect(() => {
@@ -1034,21 +1037,46 @@ export function JobPanel({ job, edit }: { job: Partial<Job>; edit: boolean }) {
           <div className="resumeNote">
             <div className="row wrap">
               <strong>
-                {tailored.highlights.track} resume ready · PDF #{tailored.id}
+                {tailored.highlights.track} resume ·{" "}
+                {tailored.id ? "Saved" : "Temporary preview"}
               </strong>
               <a
                 className="link"
                 target="_blank"
                 rel="noreferrer"
-                href={"/api/resumes/" + tailored.id + "?preview=true"}
+                href={tailored.previewUrl}
               >
                 <ArrowUpRight />
                 Preview PDF
               </a>
-              <a className="link" href={"/api/resumes/" + tailored.id}>
+              <a
+                className="link"
+                href={tailored.previewUrl}
+                download={tailored.name}
+              >
                 <FileText />
                 Download tailored PDF
               </a>
+              <button
+                className="outline"
+                disabled={busy || !!tailored.id}
+                onClick={() =>
+                  run(async () => {
+                    const saved: TailoredInfo = await api(
+                      "tailor/" +
+                        j.id +
+                        "?details=true&expected=" +
+                        tailored.revision +
+                        (source ? "&source=" + source : ""),
+                      {},
+                    );
+                    setDraft({ ...tailored, id: saved.id });
+                    await reload();
+                  }, "Resume saved to My resumes")
+                }
+              >
+                {tailored.id ? "Saved to resumes" : "Save to My resumes"}
+              </button>
             </div>
             {tailored.highlights.skills.length > 0 && (
               <small>{tailored.highlights.skills.join(" · ")}</small>
@@ -1290,19 +1318,25 @@ export function JobPanel({ job, edit }: { job: Partial<Job>; edit: boolean }) {
           )}
           {file && (
             <div className="row wrap">
-              <a className="link" href={"/api/resumes/" + version}>
+              <a
+                className="link"
+                href={auto ? tailored?.previewUrl : "/api/resumes/" + version}
+                download={auto ? tailored?.name : undefined}
+              >
                 Download selected
               </a>
-              <button
-                className="link"
-                onClick={() =>
-                  run(async () => {
-                    await save({ ...j, resume: version });
-                  }, "Version recorded")
-                }
-              >
-                Record as used
-              </button>
+              {version && (
+                <button
+                  className="link"
+                  onClick={() =>
+                    run(async () => {
+                      await save({ ...j, resume: version });
+                    }, "Version recorded")
+                  }
+                >
+                  Record as used
+                </button>
+              )}
             </div>
           )}
           <h3>Orbit for Chrome</h3>
