@@ -169,6 +169,7 @@ async function init() {
           "deadline",
           "start",
           "indiaRole",
+          "customFields",
         ]);
       const payload = { url: tab.url, profile };
       // Only the exact employer and role may receive employer-specific answers.

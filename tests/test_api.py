@@ -44,6 +44,16 @@ auth = dict(email=profile["email"], password="test-password-1234")
 
 
 class TestWorkspace(unittest.TestCase):
+    def test_custom_autofill_fields(self):
+        with TestClient(app, headers={"x-orbit": "1"}) as client:
+            client.post("/api/auth/register", json=dict(auth, email="custom-fields@example.org")).raise_for_status()
+            fields = [{"label": "Preferred work location", "value": "Bengaluru"}]
+            client.post("/api/autofill", json={"customFields": fields}).raise_for_status()
+            self.assertEqual(client.get("/api/state").json()["defaults"]["customFields"], fields)
+            self.assertEqual(client.get("/api/extension/profile").json()["profile"]["customFields"], fields)
+            client.post("/api/autofill", json={"customFields": []}).raise_for_status()
+            self.assertEqual(client.get("/api/state").json()["defaults"]["customFields"], [])
+
     def test_temporary_tailoring_requires_explicit_save(self):
         with TestClient(app, headers={"x-orbit": "1"}) as client:
             client.post("/api/auth/register", json=dict(auth, email="preview@example.org")).raise_for_status()

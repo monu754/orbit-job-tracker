@@ -1,6 +1,7 @@
 import { createContext, useContext } from "react";
 export type Profile = Record<string, string>;
 export type AutofillAnswers = {
+  customFields: { label: string; value: string }[];
   cgpa: string;
   gradeScale: string;
   codeforcesRating: string;

@@ -11,6 +11,7 @@ import {
   CalendarDays,
   ShieldCheck,
   Trash2,
+  Plus,
 } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -203,7 +204,11 @@ function ApplicationAnswers() {
       event.preventDefault();
       const values = additional
         ? extra
-        : Object.fromEntries(Object.entries(a).filter(([k]) => !(k in extra)));
+        : Object.fromEntries(
+            Object.entries(a).filter(
+              ([k]) => !(k in extra) && k !== "customFields",
+            ),
+          );
       run(
         async () => {
           await api("autofill", values);
@@ -406,229 +411,340 @@ function ApplicationAnswers() {
     </>
   );
 }
+function CustomAnswers() {
+  const { d, run, reload, busy } = useApp();
+  const [fields, setFields] = useState(d.defaults.customFields || []);
+  const change = (i: number, key: "label" | "value", value: string) =>
+    setFields(fields.map((f, n) => (n === i ? { ...f, [key]: value } : f)));
+  return (
+    <form
+      className="panel pad stack"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void run(async () => {
+          await api("autofill", { customFields: fields });
+          await reload();
+        }, "Custom autofill fields saved");
+      }}
+    >
+      <div className="sectionTitle customTitle">
+        <div>
+          <h2>Custom autofill fields</h2>
+          <p>Save a question label and the answer you want filled.</p>
+        </div>
+        <button
+          type="button"
+          className="outline"
+          disabled={fields.length >= 40}
+          onClick={() => setFields([...fields, { label: "", value: "" }])}
+        >
+          <Plus /> Add field
+        </button>
+      </div>
+      <small>
+        Use the exact label shown on the form. Matching text fields and dropdown
+        options can be filled when you start the extension. Consent and NDA
+        questions remain manual.
+      </small>
+      {fields.map((field, i) => (
+        <div className="customFieldRow" key={i}>
+          <label>
+            Question label
+            <input
+              required
+              minLength={2}
+              maxLength={120}
+              value={field.label}
+              placeholder="e.g. Preferred work location"
+              onChange={(e) => change(i, "label", e.target.value)}
+            />
+          </label>
+          <label>
+            Saved answer
+            <input
+              required
+              maxLength={1000}
+              value={field.value}
+              placeholder="Your answer"
+              onChange={(e) => change(i, "value", e.target.value)}
+            />
+          </label>
+          <button
+            type="button"
+            className="icon deleteResume"
+            title="Remove field"
+            aria-label={"Remove field " + (field.label || i + 1)}
+            onClick={() => setFields(fields.filter((_, n) => n !== i))}
+          >
+            <Trash2 />
+          </button>
+        </div>
+      ))}
+      {!fields.length && <div className="empty">No custom fields yet.</div>}
+      <button className="primary" disabled={busy}>
+        Save custom fields
+      </button>
+    </form>
+  );
+}
+
 export function Resumes() {
   const { d, run, reload, busy } = useApp(),
     [selected, setSelected] = useState(0),
     [p, set] = useState<Profile>(d.profile),
     [review, mark] = useState(false),
-    [cloud, toggle] = useState(false);
+    [cloud, toggle] = useState(false),
+    [section, setSection] = useState("Profile");
   const jobs = d.jobs.filter(verified).sort((a, b) => rank(b) - rank(a));
   const job = jobs.find((j) => j.id === selected) ?? jobs[0];
-  return (
-    <div className="cols">
-      <form
-        className="panel pad stack"
-        onSubmit={(e) => {
-          e.preventDefault();
-          run(async () => {
-            await api("profile", p);
-            await reload();
-            mark(false);
-          }, "Profile saved and matches recalculated");
+  const upload = (files: File[]) => {
+    if (!files.length) return;
+    void run(async () => {
+      let first = true;
+      const failed: string[] = [];
+      for (const file of files) {
+        const fd = new FormData();
+        fd.append("file", file);
+        try {
+          const result = await api("parse?cloud=" + cloud, fd);
+          if (first) {
+            set(result);
+            mark(true);
+            setSection("Profile");
+            first = false;
+          }
+        } catch (e) {
+          failed.push(file.name + " · " + (e as Error).message);
+        }
+      }
+      await reload();
+      if (failed.length) throw Error(failed.join(" · "));
+    }, "Uploads saved. Review the first file in Profile.");
+  };
+  const uploadButton = (
+    <label className="outline upload">
+      <Upload /> Upload resumes · PDF or DOCX
+      <input
+        type="file"
+        multiple
+        accept=".pdf,.docx"
+        hidden
+        onChange={(e) => {
+          upload(Array.from(e.target.files ?? []));
+          e.target.value = "";
         }}
-      >
-        <h2>Candidate profile</h2>
-        <p>
-          Check extracted details before saving. Only include claims you can
-          verify.
-        </p>
-        {d.cloud && (
-          <label className="row">
-            <input
-              type="checkbox"
-              checked={cloud}
-              onChange={(e) => toggle(e.target.checked)}
-            />
-            Share resume text with the configured AI provider to classify
-            sections
-          </label>
-        )}
-        <label className="outline upload">
-          <Upload />
-          Upload resumes · PDF or DOCX
-          <input
-            type="file"
-            multiple
-            accept=".pdf,.docx"
-            hidden
-            onChange={(e) => {
-              const files = Array.from(e.target.files ?? []);
-              if (files.length)
-                run(async () => {
-                  let first = true;
-                  const failed: string[] = [];
-                  for (const file of files) {
-                    const fd = new FormData();
-                    fd.append("file", file);
-                    try {
-                      const result = await api("parse?cloud=" + cloud, fd);
-                      if (first) {
-                        set(result);
-                        mark(true);
-                        first = false;
-                      }
-                    } catch (e) {
-                      failed.push(file.name + " · " + (e as Error).message);
-                    }
-                  }
-                  await reload();
-                  if (failed.length) throw Error(failed.join(" · "));
-                }, "Uploads saved. Review the first file below.");
-              e.target.value = "";
-            }}
-          />
-        </label>
-        {review && (
-          <div className="warning">
-            The first readable upload is shown below. Your saved profile stays
-            unchanged until you save these details.
-          </div>
-        )}
-        <div className="profileSections">
-          {[
-            [
-              "Contact details",
-              "name",
-              "year",
-              "email",
-              "phone",
-              "location",
-              "portfolio",
-              "linkedin",
-              "github",
-            ],
-            ["Professional summary", "summary"],
-            ["Education", "education"],
-            ["Experience", "experience"],
-            ["Skills", "skills"],
-            ["Projects", "projects"],
-            ["Achievements", "achievements"],
-            ["Certifications", "certifications"],
-          ].map(([title, ...keys], index) => (
-            <details key={title} open={index === 0} className="profileSection">
-              <summary>
-                <span>{title}</span>
-                <small>
-                  {keys.some((k) => !!p[k]?.trim()) ? "Added" : "Empty"}
-                </small>
-              </summary>
-              <div className="gridFields">
-                {keys.map((k) => {
-                  const long = index > 0;
-                  const props = {
-                    value: p[k] || "",
-                    onChange: (
-                      e: React.ChangeEvent<
-                        HTMLInputElement | HTMLTextAreaElement
-                      >,
-                    ) => set({ ...p, [k]: e.target.value }),
-                  };
-                  return (
-                    <label className={long ? "full" : ""} key={k}>
-                      {k === "year"
-                        ? "Graduation year"
-                        : k === "linkedin"
-                          ? "LinkedIn"
-                          : k === "github"
-                            ? "GitHub"
-                            : k}
-                      {long ? (
-                        <textarea rows={5} {...props} />
-                      ) : (
-                        <input required={k === "name"} {...props} />
-                      )}
-                    </label>
-                  );
-                })}
-              </div>
-            </details>
-          ))}
-        </div>
-        <button className="primary" disabled={busy}>
-          Save profile & recalculate
-        </button>
-      </form>
-      <div className="stack">
-        {d.resumes.filter((r) => !r.generated).length > 1 && (
-          <section className="panel pad stack">
-            <h2>Best resume by role</h2>
-            {job ? (
-              <>
-                <label>
-                  Compare for a verified job
-                  <select
-                    value={job.id}
-                    onChange={(e) => setSelected(Number(e.target.value))}
-                  >
-                    {["Technical", "Sales"].map((track) => (
-                      <optgroup key={track} label={track}>
-                        {jobs
-                          .filter((j) => j.sales === (track === "Sales"))
-                          .map((j) => (
-                            <option value={j.id} key={j.id}>
-                              {j.company} · {j.title} · {j.location} #{j.id}
-                            </option>
-                          ))}
-                      </optgroup>
-                    ))}
-                  </select>
-                </label>
-                <ResumeComparison key={job.id} job={job} />
-              </>
-            ) : (
-              <small>
-                Refresh feeds to compare your uploads against verified roles.
-              </small>
-            )}
-          </section>
-        )}
-        <ApplicationAnswers />
-        <section className="panel pad stack">
-          <h2>Resume versions</h2>
-          <p>
-            Open a job to tailor a PDF. Match its version number with the one in
-            the Orbit extension before attaching it.
-          </p>
-          {d.resumes.map((r) => (
-            <div className="resumeVersionRow" key={r.id}>
-              <a className="version" href={"/api/resumes/" + r.id}>
-                <FileText />
-                <div>
-                  {r.name}
-                  <small>
-                    {r.generated ? "Tailored" : "Source"} #{r.id} ·{" "}
-                    {fmt(r.created)}
-                  </small>
-                </div>
-                <Download />
-              </a>
-              <button
-                className="icon deleteResume"
-                aria-label={"Delete " + r.name}
-                title="Delete resume"
-                disabled={busy}
-                onClick={() => {
-                  if (
-                    !window.confirm(
-                      "Delete " +
-                        r.name +
-                        "? This removes the saved file and clears references to it.",
-                    )
-                  )
-                    return;
-                  void run(async () => {
-                    await api("resumes/" + r.id, undefined, "DELETE");
-                    await reload();
-                  }, "Resume deleted");
-                }}
-              >
-                <Trash2 />
-              </button>
-            </div>
-          ))}
-          {!d.resumes.length && <small>No saved resumes yet.</small>}
-        </section>
+      />
+    </label>
+  );
+  return (
+    <div className="profileWorkspace">
+      <div className="profileNav" aria-label="Profile sections">
+        {["Profile", "Resume library", "Autofill"].map((name) => (
+          <button
+            key={name}
+            className={section === name ? "selected" : ""}
+            aria-pressed={section === name}
+            onClick={() => setSection(name)}
+          >
+            {name}
+          </button>
+        ))}
       </div>
+      {section === "Profile" && (
+        <div className="profileEditor">
+          <form
+            className="panel pad stack"
+            onSubmit={(e) => {
+              e.preventDefault();
+              run(async () => {
+                await api("profile", p);
+                await reload();
+                mark(false);
+              }, "Profile saved and matches recalculated");
+            }}
+          >
+            <h2>Candidate profile</h2>
+            <p>
+              Check extracted details before saving. Only include claims you can
+              verify.
+            </p>
+            {d.cloud && (
+              <label className="row">
+                <input
+                  type="checkbox"
+                  checked={cloud}
+                  onChange={(e) => toggle(e.target.checked)}
+                />
+                Share resume text with the configured AI provider to classify
+                sections
+              </label>
+            )}
+            {uploadButton}
+            {review && (
+              <div className="warning">
+                The first readable upload is shown below. Your saved profile
+                stays unchanged until you save these details.
+              </div>
+            )}
+            <div className="profileSections">
+              {[
+                [
+                  "Contact details",
+                  "name",
+                  "year",
+                  "email",
+                  "phone",
+                  "location",
+                  "portfolio",
+                  "linkedin",
+                  "github",
+                ],
+                ["Professional summary", "summary"],
+                ["Education", "education"],
+                ["Experience", "experience"],
+                ["Skills", "skills"],
+                ["Projects", "projects"],
+                ["Achievements", "achievements"],
+                ["Certifications", "certifications"],
+              ].map(([title, ...keys], index) => (
+                <details
+                  key={title}
+                  open={index === 0}
+                  className="profileSection"
+                >
+                  <summary>
+                    <span>{title}</span>
+                    <small>
+                      {keys.some((k) => !!p[k]?.trim()) ? "Added" : "Empty"}
+                    </small>
+                  </summary>
+                  <div className="gridFields">
+                    {keys.map((k) => {
+                      const long = index > 0;
+                      const props = {
+                        value: p[k] || "",
+                        onChange: (
+                          e: React.ChangeEvent<
+                            HTMLInputElement | HTMLTextAreaElement
+                          >,
+                        ) => set({ ...p, [k]: e.target.value }),
+                      };
+                      return (
+                        <label className={long ? "full" : ""} key={k}>
+                          {k === "year"
+                            ? "Graduation year"
+                            : k === "linkedin"
+                              ? "LinkedIn"
+                              : k === "github"
+                                ? "GitHub"
+                                : k}
+                          {long ? (
+                            <textarea rows={5} {...props} />
+                          ) : (
+                            <input required={k === "name"} {...props} />
+                          )}
+                        </label>
+                      );
+                    })}
+                  </div>
+                </details>
+              ))}
+            </div>
+            <button className="primary" disabled={busy}>
+              Save profile & recalculate
+            </button>
+          </form>
+        </div>
+      )}
+      {section === "Resume library" && (
+        <div className="stack profileEditor">
+          {d.resumes.filter((r) => !r.generated).length > 1 && (
+            <section className="panel pad stack">
+              <h2>Best resume by role</h2>
+              {job ? (
+                <>
+                  <label>
+                    Compare for a verified job
+                    <select
+                      value={job.id}
+                      onChange={(e) => setSelected(Number(e.target.value))}
+                    >
+                      {["Technical", "Sales"].map((track) => (
+                        <optgroup key={track} label={track}>
+                          {jobs
+                            .filter((j) => j.sales === (track === "Sales"))
+                            .map((j) => (
+                              <option value={j.id} key={j.id}>
+                                {j.company} · {j.title} · {j.location} #{j.id}
+                              </option>
+                            ))}
+                        </optgroup>
+                      ))}
+                    </select>
+                  </label>
+                  <ResumeComparison key={job.id} job={job} />
+                </>
+              ) : (
+                <small>
+                  Refresh feeds to compare your uploads against verified roles.
+                </small>
+              )}
+            </section>
+          )}
+          <section className="panel pad stack">
+            <h2>Resume versions</h2>
+            {uploadButton}
+            <p>
+              Open a job to tailor a PDF. Match its version number with the one
+              in the Orbit extension before attaching it.
+            </p>
+            {d.resumes.map((r) => (
+              <div className="resumeVersionRow" key={r.id}>
+                <a className="version" href={"/api/resumes/" + r.id}>
+                  <FileText />
+                  <div>
+                    {r.name}
+                    <small>
+                      {r.generated ? "Tailored" : "Source"} #{r.id} ·{" "}
+                      {fmt(r.created)}
+                    </small>
+                  </div>
+                  <Download />
+                </a>
+                <button
+                  className="icon deleteResume"
+                  aria-label={"Delete " + r.name}
+                  title="Delete resume"
+                  disabled={busy}
+                  onClick={() => {
+                    if (
+                      !window.confirm(
+                        "Delete " +
+                          r.name +
+                          "? This removes the saved file and clears references to it.",
+                      )
+                    )
+                      return;
+                    void run(async () => {
+                      await api("resumes/" + r.id, undefined, "DELETE");
+                      await reload();
+                    }, "Resume deleted");
+                  }}
+                >
+                  <Trash2 />
+                </button>
+              </div>
+            ))}
+            {!d.resumes.length && <small>No saved resumes yet.</small>}
+          </section>
+        </div>
+      )}
+      {section === "Autofill" && (
+        <div className="stack profileEditor">
+          <CustomAnswers />
+          <ApplicationAnswers />
+        </div>
+      )}
     </div>
   );
 }

@@ -209,6 +209,29 @@ function keyFor(row, p) {
     )
       key = "sponsorIndia";
   }
+  if (
+    !key &&
+    [
+      "text",
+      "textarea",
+      "email",
+      "number",
+      "url",
+      "tel",
+      "select-one",
+    ].includes(row.type)
+  ) {
+    const canonical = (text) =>
+      normalize(text).toLowerCase().replace(/\?$/, "").trim();
+    const index = (p.customFields || []).findIndex(
+      (field) => canonical(field.label) === canonical(label),
+    );
+    if (index >= 0) {
+      key = "custom:" + index;
+      p[key] = p.customFields[index].value;
+      titles[key] = p.customFields[index].label;
+    }
+  }
   return key;
 }
 

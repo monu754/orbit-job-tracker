@@ -1173,7 +1173,7 @@ export function JobPanel({ job, edit }: { job: Partial<Job>; edit: boolean }) {
                   filling. Review the result before submitting.
                 </p>
                 <a className="link" href="/api/extension" download>
-                  Download Orbit for Chrome · v4.1
+                  Download Orbit for Chrome · v4.2
                 </a>
                 <small>
                   On desktop, disable older versions, extract the ZIP and use

@@ -1653,6 +1653,108 @@ aside button span {
 }
 
 /* Shared workspace surfaces and responsive spacing */
+.overviewPage {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+.overviewPage .hero {
+  min-height: 190px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  border: 1px solid #b9dfcf;
+  background-color: #e0f5ed;
+}
+.overviewPage .hero .eyebrow {
+  border-radius: 7px;
+  background: #ffffffb8;
+}
+.overviewPage .sectionTitle {
+  margin-top: 24px;
+}
+.overviewPage .metric {
+  min-height: 85px;
+  border-radius: 14px;
+}
+.overviewPage .home {
+  margin-top: 20px;
+}
+.overviewPage .panelTitle {
+  border-bottom: 1px solid var(--line);
+}
+.overviewPage .matchTabs {
+  padding-top: 10px;
+}
+.profileWorkspace {
+  max-width: 1050px;
+  margin: 0 auto;
+}
+.profileNav {
+  display: flex;
+  gap: 5px;
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  width: fit-content;
+  max-width: 100%;
+  margin-bottom: 18px;
+}
+.profileNav button {
+  padding: 9px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.profileEditor {
+  min-width: 0;
+}
+.customTitle {
+  margin: 0;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.customTitle p {
+  margin-top: 4px;
+  font-size: 13px;
+}
+.customFieldRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) 32px;
+  align-items: end;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.customFieldRow label,
+.customFieldRow input {
+  min-width: 0;
+  width: 100%;
+}
+.customFieldRow .icon {
+  margin-bottom: 4px;
+}
+@media (max-width: 600px) {
+  .profileNav {
+    width: 100%;
+  }
+  .profileNav button {
+    flex: 1;
+    padding: 8px 6px;
+    font-size: 12px;
+  }
+  .customFieldRow {
+    grid-template-columns: minmax(0, 1fr) 32px;
+  }
+  .customFieldRow label:first-child {
+    grid-column: 1 / -1;
+  }
+  .overviewPage .hero {
+    min-height: 0;
+  }
+}
 aside .brand {
   flex-shrink: 0;
 }

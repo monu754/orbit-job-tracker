@@ -63,6 +63,12 @@ npm run build
 5. In **My resumes**, upload a text-based PDF or DOCX, review the extracted details and choose **Save profile & recalculate**. Open the saved role to review the tailored PDF and suggested changes.
 6. To find real openings, go to **Technical jobs** or **Sales jobs** and choose **Refresh feeds**. Open a match to check the employer's requirements and compare your resumes.
 
+### Profile and custom autofill
+
+Open **Profile & resumes** in the sidebar. Use **Profile** to edit your details, **Resume library** to upload or delete saved files, and **Autofill** to manage application answers.
+
+Under **Custom autofill fields**, choose **Add field**, enter the question label as it appears on the form and your answer, then save. Use the remove button and save to delete a field. Matching text fields and exact dropdown options can use these answers. NDA and consent questions remain manual. Install the latest Orbit extension from a job’s Apply panel, sign in to Orbit, open the intended form and click **Start filling**.
+
 Hosted users can choose **Forgot password?** to recover an account by email. See [account recovery](docs/USER_GUIDE.md#accounts-and-recovery) and [email configuration](docs/DEVELOPMENT.md#email-codes).
 
 ## Daily startup
@@ -79,7 +85,7 @@ The launcher starts both servers, opens the browser and stops both when you pres
 ## Search, tailor and review
 
 1. Choose **Technical jobs** or **Sales jobs**. **Refresh feeds** checks public employer listings through Greenhouse and Lever. The default list now includes Datadog, Druva, Everpure (the purestorage board), HackerRank, Anthropic, Sumo Logic, Paytm and JumpCloud. Use **Search other job boards** for 20 external sites. Expand **Browse 10 more sites** for boards that require you to paste the keywords yourself. Confirm the employer posting before using **Import URL**. External results stay separate from the verified feed.
-2. Open a saved job with a description. Orbit ranks your existing evidence against the description. **Preview PDF** opens a private, single-column US Letter resume. Each education record shows the qualification above the school, with dates aligned on the right. Orbit measures the text and adjusts type size and spacing to fill the page within print margins. Longer resumes can use additional pages. The filename and document omit the destination role and employer. Check the suggested changes and use **Download tailored PDF** to save the version you reviewed.
+2. Open a saved job with a description. Orbit ranks your existing evidence against the description. **Preview PDF** opens a temporary, single-column US Letter resume. Each education record shows the qualification above the school, with dates aligned on the right. Orbit measures the text and adjusts type size and spacing to fill the page within print margins. Longer resumes can use additional pages. The filename and document omit the destination role and employer. Check the suggested changes and choose **Save to My resumes** to retain the version in Orbit. **Download tailored PDF** downloads it to your device.
 3. In hosted Orbit, **Apply** opens the employer site in a new tab. For optional autofill, [install the Chrome extension](docs/USER_GUIDE.md#hosted-orbit) and keep Orbit signed in. Check the site and account, select the field groups, and optionally choose the same PDF number you saw in Orbit. **Start filling** is the only action that writes to the form. Review any missing answers before submitting.
 
 Use the eye button next to any password field to check the value. Each field starts masked and toggles independently.

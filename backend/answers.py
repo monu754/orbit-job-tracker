@@ -11,6 +11,12 @@ Choice = Literal["", "Yes", "No"]
 RATING = r"^(?:[0-9]{1,5}|Unrated|N/A)?$"
 
 
+class CustomField(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    label: str = Field(min_length=2, max_length=120)
+    value: str = Field(min_length=1, max_length=1000)
+
+
 class Answers(BaseModel):
     model_config = ConfigDict(
         extra="forbid", str_strip_whitespace=True, str_max_length=180
@@ -33,11 +39,15 @@ class Answers(BaseModel):
     rubrikHistory: Choice = ""
     rubrikOnsite2027: Choice = ""
     resume: int | None = Field(None, gt=0)
+    customFields: list[CustomField] = Field(default_factory=list, max_length=40)
 
     @model_validator(mode="after")
     def check_grade(self):
         if self.cgpa and float(self.cgpa) > int(self.gradeScale):
             raise ValueError("Grade must be within the selected scale.")
+        labels = [field.label.casefold() for field in self.customFields]
+        if len(labels) != len(set(labels)):
+            raise ValueError("Custom field labels must be unique.")
         return self
 
 

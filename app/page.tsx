@@ -361,7 +361,7 @@ function Overview() {
     (a) => a.date >= day() || a.kind === "Follow-up",
   );
   return (
-    <>
+    <div className="overviewPage">
       <section className="hero">
         <div className="eyebrow">
           <CalendarDays size={15} />
@@ -508,7 +508,7 @@ function Overview() {
           </section>
         </div>
       </div>
-    </>
+    </div>
   );
 }
 function SettingsPage() {
