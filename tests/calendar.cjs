@@ -37,18 +37,19 @@ async function test() {
       created: "2027-01-10T12:00:00",
     },
   ];
-  const entries = agenda({ jobs: [job], events });
-  assert.equal(entries.filter((e) => e.kind === "Applied").length, 1);
-  assert(
-    entries.some((e) => e.kind === "Interview" && e.date === "2027-01-20"),
-  );
-  assert(
-    entries.some((e) => e.kind === "Interview" && e.date === "2027-01-12"),
-  );
-  assert(entries.some((e) => e.kind === "Follow-up sent"));
+  const entries = agenda({
+    jobs: [
+      job,
+      { ...job, id: 2, status: "Rejected" },
+      { ...job, id: 3, applied: "" },
+    ],
+    events,
+  });
+  assert.equal(entries.length, 2);
+  assert(entries.every((e) => e.kind === "Applied" && e.date === "2027-01-05"));
   const closed = agenda({ jobs: [{ ...job, status: "Rejected" }], events });
   assert(closed.some((e) => e.kind === "Applied"));
-  assert(!closed.some((e) => e.key === "scheduled-1-Interview"));
+  assert.equal(closed.length, 1);
   assert.equal(new Set(entries.map((e) => e.key)).size, entries.length);
   console.log("Calendar activity tests passed");
 }

@@ -178,6 +178,17 @@ export const labels = [
   "Response rate",
 ];
 export function agenda(d: Data) {
+  return d.jobs
+    .filter((j) => !!j.applied)
+    .map((j) => ({
+      kind: "Applied",
+      date: j.applied.slice(0, 10),
+      j,
+      key: "applied-" + j.id,
+    }))
+    .sort((a, b) => a.date.localeCompare(b.date) || a.j.id - b.j.id);
+}
+export function schedule(d: Data) {
   const entries: {
     kind: string;
     date: string;
@@ -203,32 +214,6 @@ export function agenda(d: Data) {
     for (const [kind, date] of scheduled) {
       if (date)
         entries.push({ kind, date, j, key: "scheduled-" + j.id + "-" + kind });
-    }
-    if (j.applied)
-      entries.push({
-        kind: "Applied",
-        date: j.applied,
-        j,
-        key: "applied-" + j.id,
-      });
-    for (const event of d.events.filter((e) => e.job === j.id)) {
-      if (["Discovery", "Resume"].includes(event.kind)) continue;
-      const action =
-        event.kind === "Application"
-          ? event.text.split(" · ")[0]
-          : event.kind === "Application preparation"
-            ? "Application started"
-            : event.kind;
-      if (action === "Applied" && j.applied) continue;
-      const timestamp = new Date(event.created);
-      if (Number.isNaN(timestamp.getTime())) continue;
-      entries.push({
-        kind: action === "Edited" ? "Application updated" : action,
-        date: day(timestamp),
-        j,
-        key: "activity-" + event.id,
-        detail: event.text,
-      });
     }
   }
   return entries.sort(

@@ -1133,19 +1133,6 @@ export function JobPanel({ job, edit }: { job: Partial<Job>; edit: boolean }) {
                 href={j.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                onClick={() => {
-                  void run(async () => {
-                    await api("events/" + j.id, {
-                      kind: "Application started",
-                      text:
-                        "Opened application for " +
-                        j.title +
-                        " at " +
-                        j.company,
-                    });
-                    await reload();
-                  }, "Application start recorded in calendar");
-                }}
               >
                 <ArrowUpRight />
                 Apply

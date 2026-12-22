@@ -41,7 +41,7 @@ import {
   Data,
   Store,
   Job,
-  agenda,
+  schedule,
   fmt,
   day,
   offset,
@@ -357,7 +357,7 @@ function Overview() {
         j.match.years <= 1,
     )
     .sort((a, b) => rank(b) - rank(a));
-  const next = agenda(d).filter(
+  const next = schedule(d).filter(
     (a) => a.date >= day() || a.kind === "Follow-up",
   );
   return (
@@ -712,7 +712,7 @@ export default function Page() {
     }, "Checking employer feeds…");
   }
   const notices = d
-    ? agenda(d).filter(
+    ? schedule(d).filter(
         (a) =>
           a.date.slice(0, 10) <= offset(7) &&
           (a.date >= day() || a.kind === "Follow-up"),

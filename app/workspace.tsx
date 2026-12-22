@@ -29,6 +29,7 @@ import {
   fmt,
   offset,
   agenda,
+  schedule,
   api,
   labels,
   stats,
@@ -104,10 +105,13 @@ export function Week() {
 export function Calendar() {
   const { d, open } = useApp(),
     [date, set] = useState(new Date()),
+    [selectedDay, selectDay] = useState(""),
     all = agenda(d),
     first = new Date(date.getFullYear(), date.getMonth(), 1);
-  const move = (n: number) =>
+  const move = (n: number) => {
     set(new Date(date.getFullYear(), date.getMonth() + n, 1));
+    selectDay("");
+  };
   return (
     <div className="stack">
       <div className="panel pad">
@@ -132,7 +136,13 @@ export function Calendar() {
           >
             <ChevronRight />
           </button>
-          <button className="link" onClick={() => set(new Date())}>
+          <button
+            className="link"
+            onClick={() => {
+              set(new Date());
+              selectDay("");
+            }}
+          >
             Today
           </button>
         </div>
@@ -142,11 +152,12 @@ export function Calendar() {
           ))}
           {Array.from({ length: 42 }, (_, i) => {
             const key = offset(i - ((first.getDay() + 6) % 7), day(first));
+            const count = all.filter((a) => a.date === key).length;
             return (
               <div
                 key={key}
                 className={
-                  key === day()
+                  key === selectedDay || (!selectedDay && key === day())
                     ? "selected"
                     : key.slice(0, 7) !== day(first).slice(0, 7)
                       ? "other"
@@ -154,36 +165,44 @@ export function Calendar() {
                 }
               >
                 {+key.slice(-2)}
-                {all
-                  .filter((a) => a.date.startsWith(key))
-                  .map((a) => (
-                    <button
-                      key={a.key}
-                      title={a.detail || a.j.title}
-                      onClick={() => open(a.j)}
-                    >
-                      {a.kind} · {a.j.company}
-                    </button>
-                  ))}
+                {!!count && (
+                  <button
+                    onClick={() => selectDay(key)}
+                    aria-label={count + " applications on " + key}
+                  >
+                    {count} applied
+                  </button>
+                )}
               </div>
             );
           })}
         </div>
       </div>
       <section className="panel pad">
-        <h2>Agenda</h2>
-        <p>
-          Application starts, submissions, stage changes and logged interactions
-          appear on the day they occur. Follow-up reminders appear seven days
-          after applying when no response or follow-up is logged.
-        </p>
+        <div className="row wrap">
+          <h2>
+            {selectedDay
+              ? fmt(selectedDay) + " applications"
+              : "Monthly applications"}
+          </h2>
+          {selectedDay && (
+            <button className="link" onClick={() => selectDay("")}>
+              Show month
+            </button>
+          )}
+        </div>
+        <p>Counts include jobs marked as applied on each date.</p>
         {all
-          .filter((a) => a.date.startsWith(day(first).slice(0, 7)))
+          .filter((a) =>
+            selectedDay
+              ? a.date === selectedDay
+              : a.date.startsWith(day(first).slice(0, 7)),
+          )
           .map((a) => (
             <button
               className="event"
               key={a.key}
-              title={a.detail || a.j.title}
+              title={a.j.title}
               onClick={() => open(a.j)}
             >
               {a.date.replace("T", " ")} · {a.kind} · {a.j.company}
@@ -881,7 +900,7 @@ export function Analytics() {
               "%. "
             : ""}
           {
-            agenda(d).filter((a) => a.kind === "Follow-up" && a.date <= day())
+            schedule(d).filter((a) => a.kind === "Follow-up" && a.date <= day())
               .length
           }{" "}
           follow-ups due.{" "}
