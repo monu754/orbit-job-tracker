@@ -44,6 +44,26 @@ auth = dict(email=profile["email"], password="test-password-1234")
 
 
 class TestWorkspace(unittest.TestCase):
+    def test_tailoring_combines_original_projects_and_skills(self):
+        with TestClient(app, headers={"x-orbit": "1"}) as client:
+            client.post("/api/auth/register", json=dict(auth, email="merge@example.org")).raise_for_status()
+            client.post("/api/profile", json=dict(profile, projects="", skills="", summary="")).raise_for_status()
+            for name, skill, project in [
+                ("one.pdf", "Python", "Report Builder | Python"),
+                ("two.pdf", "SQL", "Query Dashboard | SQL"),
+            ]:
+                data = render(dict(name=profile["name"], skills=skill, projects=project), "")
+                client.post("/api/parse", files={"file": (name, data)}).raise_for_status()
+            job_id = client.post("/api/jobs/0", json=dict(job, description="Python and SQL reporting")).json()
+            preview = client.post(f"/api/tailor/{job_id}/preview", json={}).json()
+            self.assertEqual(set(preview["highlights"]["sources"]), {"one.pdf", "two.pdf"})
+            self.assertTrue(preview["highlights"]["generatedSummary"])
+            self.assertIn("Python", preview["highlights"]["skills"])
+            self.assertIn("SQL", preview["highlights"]["skills"])
+            self.assertTrue(any("Report Builder" in p for p in preview["highlights"]["projects"]))
+            self.assertTrue(any("Query Dashboard" in p for p in preview["highlights"]["projects"]))
+            self.assertEqual(preview["baseKey"], client.get("/api/state").json()["jobs"][0]["tailorKey"])
+
     def test_custom_autofill_fields(self):
         with TestClient(app, headers={"x-orbit": "1"}) as client:
             client.post("/api/auth/register", json=dict(auth, email="custom-fields@example.org")).raise_for_status()

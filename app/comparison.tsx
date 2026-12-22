@@ -51,6 +51,13 @@ export function ResumeComparison({
   const tie = matches.filter((row) => row.score === best.score).length > 1;
   return (
     <div className="resumeCompare">
+      {onPick && (
+        <small>
+          Automatic tailoring combines relevant projects and skills from all
+          original resumes. Choose a base for education and experience if
+          needed.
+        </small>
+      )}
       <strong>
         {best.score === null
           ? "No readable resume evidence"
@@ -94,17 +101,15 @@ export function ResumeComparison({
                 disabled={source === r.id}
                 onClick={() => onPick(r.id)}
               >
-                {source === r.id
-                  ? "Selected for tailoring"
-                  : "Tailor this resume"}
+                {source === r.id ? "Selected base" : "Use as base"}
               </button>
             )}
           </div>
         ))}
         {onPick ? (
           <small>
-            Tailoring uses the selected file’s experience and your saved contact
-            details. Review the PDF before attaching it.
+            The base supplies education and experience. Projects and skills are
+            ranked across your originals. Review the PDF before attaching it.
           </small>
         ) : (
           <button className="link" onClick={() => open(job)}>
@@ -116,7 +121,7 @@ export function ResumeComparison({
         <div>
           Tailoring from {inputs.find((r) => r.id === source)?.name} ·{" "}
           <button className="link" onClick={() => onPick(null)}>
-            Use saved profile
+            Use saved profile as base
           </button>
         </div>
       )}

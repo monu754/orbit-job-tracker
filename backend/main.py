@@ -27,7 +27,7 @@ from . import email_codes
 from .answers import Answers, application_profile, defaults
 from .apply import application_data, destination, launch, progress
 from .assistant import answer, classify_sections
-from .comparison import compare, selected_profile
+from .comparison import compare, tailoring_profile
 from .db import (
     ApplicationDefaults,
     Event,
@@ -244,6 +244,7 @@ def state(u=Depends(current), db=Depends(database)):
     def rows(table):
         return db.query(table).filter_by(owner=u.id).order_by(table.id.desc())
 
+    combined = tailoring_profile(db, u)
     return dict(
         email=u.email,
         profile=u.profile,
@@ -261,9 +262,9 @@ def state(u=Depends(current), db=Depends(database)):
                 match=j.match,
                 created=j.created,
                 sales=is_sales(j.fields),
-                tailorKey=revision(u.profile, j.fields)
-                if u.profile.get("name")
-                and evidence(u.profile)
+                tailorKey=revision(combined, j.fields)
+                if combined.get("name")
+                and evidence(combined)
                 and j.fields.get("description", "").strip()
                 else None,
                 availability=(availability := status(j.fields, j.match)),
@@ -372,7 +373,7 @@ def apply_job(
         raise HTTPException(422, "Save your profile first.")
     prefs = defaults(db, u)
     chosen = j.fields.get("resume") or prefs.get("resume")
-    selected = selected_profile(db, u, data.source)
+    selected = tailoring_profile(db, u, data.source)
     if data.source is not None and not data.tailorKey:
         raise HTTPException(409, "Review this tailored PDF first.")
     if data.tailorKey is not None and data.tailorKey != revision(selected, j.fields):
@@ -558,12 +559,12 @@ def preview_tailor(id: int, source: int | None = None, u=Depends(current), db=De
     import base64
 
     job = owned(db, Job, id, u)
-    selected = selected_profile(db, u, source)
+    selected = tailoring_profile(db, u, source)
     v = preview_version(u, job, selected)
     match = assess(selected, job.fields) if source is not None else job.match
     return dict(name=v.name, pdf=base64.b64encode(v.data).decode("ascii"),
                 highlights=v.highlights, suggestions=suggestions(selected, job, v.highlights, match["missing"]),
-                baseKey=revision(u.profile, job.fields), source=source, revision=v.revision)
+                baseKey=revision(tailoring_profile(db, u), job.fields), source=source, revision=v.revision)
 
 
 @app.post("/api/tailor/{id}")
@@ -576,7 +577,7 @@ def tailor(
     db=Depends(database),
 ):
     j = owned(db, Job, id, u)
-    selected = selected_profile(db, u, source)
+    selected = tailoring_profile(db, u, source)
     if expected is not None and expected != revision(selected, j.fields):
         raise HTTPException(409, "The profile or job changed. Review the new preview first.")
     v = ensure_version(db, u, j, selected)
@@ -587,7 +588,7 @@ def tailor(
             name=db.get(Resume, v.resume).name,
             highlights=v.highlights,
             suggestions=suggestions(selected, j, v.highlights, match["missing"]),
-            baseKey=revision(u.profile, j.fields),
+            baseKey=revision(tailoring_profile(db, u), j.fields),
             source=source,
             revision=v.revision,
         )

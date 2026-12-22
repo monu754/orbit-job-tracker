@@ -54,13 +54,7 @@ STYLES = (
 
 
 def grouped_skills(profile, plan):
-    remaining = list(
-        dict.fromkeys(
-            v.strip()
-            for v in re.split(r"[,;\n]", profile.get("skills", ""))
-            if v.strip()
-        )
-    )
+    remaining = list(plan["skills"])
     rank = {s.lower(): i for i, s in enumerate(plan["skills"])}
     groups = {}
 

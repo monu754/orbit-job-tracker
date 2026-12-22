@@ -804,6 +804,9 @@ type TailoredInfo = {
     skills: string[];
     projects: string[];
     lead: string;
+    sources?: string[];
+    projectSources?: Record<string, string[]>;
+    generatedSummary?: boolean;
   };
 };
 export function JobPanel({ job, edit }: { job: Partial<Job>; edit: boolean }) {
@@ -1080,6 +1083,30 @@ export function JobPanel({ job, edit }: { job: Partial<Job>; edit: boolean }) {
             </div>
             {tailored.highlights.skills.length > 0 && (
               <small>{tailored.highlights.skills.join(" · ")}</small>
+            )}
+            {!!tailored.highlights.sources?.length && (
+              <details>
+                <summary>
+                  Original resumes reviewed ·{" "}
+                  {tailored.highlights.sources.length}
+                </summary>
+                <small>{tailored.highlights.sources.join(" · ")}</small>
+                {Object.entries(tailored.highlights.projectSources || {}).map(
+                  ([project, files]) => (
+                    <small key={project} className="block">
+                      {project}
+                      {files.length
+                        ? " · " + files.join(", ")
+                        : " · Saved profile"}
+                    </small>
+                  ),
+                )}
+              </details>
+            )}
+            {tailored.highlights.generatedSummary && (
+              <small>
+                Professional summary generated from the selected evidence.
+              </small>
             )}
             <details open={tab === "Prepare"}>
               <summary>

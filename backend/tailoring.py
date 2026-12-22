@@ -19,7 +19,7 @@ from .discovery import is_sales
 from .matching import MODEL, embed, evidence
 from .resume import contains
 
-RENDER_VERSION = 3
+RENDER_VERSION = 4
 BULLET = re.compile(r"^(?:[●•▪◦]|[-*]\s)\s*")
 STOP = set(
     "their for with you and are from your can our have will the that into this through they using these team work other".split()
@@ -136,11 +136,16 @@ def build_plan(p, j):
         ]
         if relevant:
             skills = relevant
+    if p.get("_combined"):
+        relevant = [s for s in skills if contains(query, s) or (vectors is not None and score(s) >= 2.5)]
+        skills = relevant or skills[:6]
     skills = skills[: 10 if sales else 14]
     experience = [
         (head, ranked(bullets)) for head, bullets in blocks(p.get("experience", ""))
     ]
-    projects = blocks(p.get("projects", ""))
+    projects = p.get("_projectBlocks")
+    if projects is None:
+        projects = blocks(p.get("projects", ""))
 
     def relevance(group):
         head, bullets = group
@@ -150,6 +155,13 @@ def build_plan(p, j):
         )
 
     projects = sorted(projects, key=relevance, reverse=True)
+    if p.get("_combined"):
+        relevant = [
+            group for group in projects
+            if tokens(" ".join(group[0] + group[1])) & terms
+            or (vectors is not None and relevance(group) >= 3)
+        ]
+        projects = (relevant or projects[:2])[:4]
     projects = [
         (
             head,
@@ -164,13 +176,24 @@ def build_plan(p, j):
     achievements = lines(p.get("achievements", ""))
     if all(BULLET.match(a) for a in achievements):
         achievements = ranked([BULLET.sub("", a) for a in achievements])
+    summary = lines(p.get("summary", ""))
+    generated_summary = False
+    if not summary and (skills or projects):
+        parts = []
+        if skills:
+            parts.append("Experience with " + ", ".join(skills[:4]) + ".")
+        names = [head[0].split("|")[0].strip() for head, _ in projects[:2] if head]
+        if names:
+            parts.append("Project work includes " + " and ".join(names) + ".")
+        summary = [" ".join(parts)]
+        generated_summary = True
     plan = {
         "skills": skills,
         "experience": experience,
         "projects": projects,
         "achievements": achievements,
         "education": lines(p.get("education", "")),
-        "summary": lines(p.get("summary", "")),
+        "summary": summary,
         "certifications": lines(p.get("certifications", "")),
     }
     track = "Sales" if sales else "Technical"
@@ -199,6 +222,14 @@ def build_plan(p, j):
         "track": track,
         "skills": skills[:6],
         "projects": [head[0].split("|")[0].strip() for head, _ in projects if head],
+        "sources": p.get("_sources", []),
+        "projectSources": {
+            head[0].split("|")[0].strip(): p.get("_projectSources", {}).get(
+                head[0].split("|")[0].strip().casefold(), []
+            )
+            for head, _ in projects if head
+        },
+        "generatedSummary": generated_summary,
         "lead": achievements[0]
         if sales and achievements
         else next((b[0] for _, b in experience if b), ""),
