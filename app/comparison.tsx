@@ -14,12 +14,14 @@ export function ResumeComparison({
   job,
   onPick,
   source,
+  onReview,
 }: {
   job: Job;
   onPick?: (id: number | null) => void;
   source?: number | null;
+  onReview?: () => void;
 }) {
-  const { d, open } = useApp();
+  const { d, open, go } = useApp();
   const ids = d.resumes
     .filter((r) => !r.generated)
     .map((r) => r.id)
@@ -46,9 +48,9 @@ export function ResumeComparison({
     return <small>Add a job description to compare original resumes.</small>;
   if (!ids)
     return (
-      <small>
-        Upload an original resume in Resume library to get recommendations.
-      </small>
+      <div className="compactAdvice"><small>Upload an original resume to get recommendations.</small>
+        <button className="outline" onClick={() => go("Resume library")}>Open resume library</button>
+      </div>
     );
   if (error) return <small className="warning">{error}</small>;
   if (!matches)
@@ -56,6 +58,13 @@ export function ResumeComparison({
   const best = matches[0];
   if (!best) return <small>No original resumes could be compared.</small>;
   const tied = matches.filter((r) => r.score === best.score).length > 1;
+  if (onReview) return (
+    <div className="compactAdvice">
+      <div><strong>{best.score === null ? "Resume evidence needs review" : (tied ? "Joint best fit · " : "Recommended · ") + best.name}</strong>
+        <small>{best.score === null ? "Open advice to inspect the comparison." : best.score + "% resume relevance · Review suggestions before choosing a file."}</small></div>
+      <button className="outline" onClick={onReview}>Review advice</button>
+    </div>
+  );
   return (
     <section className="resumeCompare">
       <strong>

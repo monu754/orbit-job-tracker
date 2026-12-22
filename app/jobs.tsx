@@ -95,6 +95,7 @@ export function Rows({ jobs }: { jobs: Job[] }) {
                   {j.salary && <span>{j.salary}</span>}
                   {!!j.match.matched.length && <span>Skills: {j.match.matched.slice(0, 3).join(", ")}</span>}
                   {j.deadline && <span>Deadline {fmt(j.deadline)}</span>}
+                  {j.verification && <span>Checked {new Date(j.verification.at * 1000).toLocaleDateString()}</span>}
                 </span>
               )}
             </div>
@@ -395,7 +396,7 @@ export function Jobs({ sales = false }: { sales?: boolean }) {
         </p>
       )}
       <small>
-        Only verified employer postings appear here.{" "}
+        Only recently checked employer postings appear here. Coverage depends on supported feeds.{" "}
         <button className="link" onClick={() => go("Expired")}>
           View expired jobs
           {d.report.newlyExpired
@@ -991,7 +992,10 @@ export function JobPanel({ job, edit }: { job: Partial<Job>; edit: boolean }) {
       <section className="applyBox">
         <ResumeComparison
           job={j}
-          onPick={(id) => choose(String(id ?? ""))}
+          onReview={() => {
+            window.history.pushState(null, "", "/job?job=" + j.id + "&tab=resume");
+            set("Resume advice");
+          }}
           source={file?.id ?? null}
         />
         <div className="row wrap">
@@ -1060,6 +1064,15 @@ export function JobPanel({ job, edit }: { job: Partial<Job>; edit: boolean }) {
                   On desktop, disable older versions, extract the ZIP and use
                   Load unpacked in Chrome Extensions.
                 </small>
+                <details className="installGuide">
+                  <summary>How to install and use the extension</summary>
+                  <ol>
+                    <li>Download and extract the ZIP to a folder you will keep.</li>
+                    <li>Open Chrome Extensions, enable Developer mode and choose Load unpacked. Select the folder containing manifest.json.</li>
+                    <li>Pin Orbit and keep your Orbit account signed in. Open the employer form, select the extension and choose Start filling.</li>
+                    <li>Review every field and submit the application yourself.</li>
+                  </ol>
+                </details>
               </div>
             ) : (
               <small>Desktop Apply opens the employer form for review.</small>
@@ -1157,6 +1170,10 @@ export function JobPanel({ job, edit }: { job: Partial<Job>; edit: boolean }) {
               Shortlist potential · {m.potential}. This is a heuristic, not a
               probability.
             </small>
+            <details className="scoreHelp">
+              <summary>How is this match estimated?</summary>
+              <p>Orbit compares your active profile with the posting using skill coverage, text similarity, experience level, location and role preferences. Review the requirements and any warnings yourself.</p>
+            </details>
           </section>
           <h3>Matched skills</h3>
           <div className="row wrap">

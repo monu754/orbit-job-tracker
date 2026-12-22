@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Landing } from "./landing";
 import { sectionPath, Section } from "./routes";
 import { useEffect, useState, useRef } from "react";
 import {
@@ -109,9 +110,9 @@ function PasswordInput({
     </div>
   );
 }
-function Login({ onSuccess }: { onSuccess: () => Promise<void> }) {
+function Login({ onSuccess, initialMode, onBack }: { onSuccess: () => Promise<void>; initialMode: "login" | "register"; onBack: () => void }) {
   type Mode = "login" | "register" | "reset";
-  const [mode, setMode] = useState<Mode>("login");
+  const [mode, setMode] = useState<Mode>(initialMode);
   const [options, setOptions] = useState<{
     allowSignup: boolean;
     emailCodes: boolean;
@@ -189,6 +190,7 @@ function Login({ onSuccess }: { onSuccess: () => Promise<void> }) {
     <main className="login">
       <div className="authSide">
         <Brand />
+        <button className="link authBack" type="button" onClick={onBack}>← Back to Orbit</button>
         <form
           key={mode + ticket}
           onSubmit={(e) => {
@@ -649,6 +651,16 @@ export default function Shell({
     [query, setQuery] = useState(""),
     [moreNav, setMoreNav] = useState(["Expired", "Analytics", "Activity", "Settings"].includes(initialPage)),
     [collapsed, collapse] = useState(false);
+  const [authMode, setAuthMode] = useState<"login" | "register" | null>(null);
+  const [allowSignup, setAllowSignup] = useState(false);
+  useEffect(() => {
+    if (d !== null) return;
+    let active = true;
+    api("auth/options").then((options) => {
+      if (active) setAllowSignup(!!options.allowSignup);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [d]);
   const dlg = useRef<HTMLDialogElement>(null);
   const [routeJob, setRouteJob] = useState<number | null>(null);
   const [disconnected, setDisconnected] = useState(false);
@@ -809,12 +821,17 @@ export default function Shell({
               </>
             )}
           </div>
-        ) : (
+        ) : authMode ? (
           <Login
+            initialMode={authMode}
+            onBack={() => setAuthMode(null)}
             onSuccess={async () => {
               await reload();
+              setAuthMode(null);
             }}
           />
+        ) : (
+          <Landing allowSignup={allowSignup} onSignIn={() => setAuthMode("login")} onRegister={() => setAuthMode("register")} />
         )}
         {alert}
         {loading}
@@ -903,6 +920,7 @@ export default function Shell({
                   stateRequest.current++;
                   setDisconnected(false);
                   setD(null);
+                  setAuthMode(null);
                   setMenu(false);
                   setSel({});
                   setQuery("");

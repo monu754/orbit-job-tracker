@@ -9,6 +9,15 @@ import uvicorn
 
 tmp, site = map(Path, sys.argv[1:])
 assert tmp.name.startswith("orbit-apply-") and site.joinpath("index.html").exists()
+from reportlab.pdfgen import canvas
+
+sample = canvas.Canvas(str(tmp / "sample-resume.pdf"))
+for index, line in enumerate([
+    "Test Person", "test@example.org", "Skills", "Python, SQL",
+    "Projects", "Built and tested Python services with SQL.",
+]):
+    sample.drawString(72, 760 - index * 20, line)
+sample.save()
 origin = "http://127.0.0.1:18012"
 os.environ.update(
     DATABASE_URL=f"sqlite:///{tmp.as_posix()}/test.db", ORIGINS=origin,

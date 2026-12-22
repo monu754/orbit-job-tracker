@@ -827,7 +827,7 @@ function Chart({
   );
 }
 export function Analytics() {
-  const { d } = useApp(),
+  const { d, go } = useApp(),
     values = stats(d),
     [month, set] = useState(false);
   const submitted = d.jobs.filter((j) => j.applied),
@@ -890,6 +890,11 @@ export function Analytics() {
           </div>
         ))}
       </div>
+      {!submitted.length && <section className="panel pad analyticsIntro">
+        <h2>Your insights start with an application</h2>
+        <p>Mark a role as applied after submitting it. Your trends and conversion rates will appear as you record outcomes.</p>
+        <button className="outline" onClick={() => go("Technical jobs")}>Explore jobs</button>
+      </section>}
       <div className="panel pad stack">
         <h2>Conversion</h2>
         <div>

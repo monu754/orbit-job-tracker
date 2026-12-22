@@ -21,6 +21,20 @@ const server = spawn(process.env.ORBIT_TEST_PYTHON || 'python', ['-m', 'tests.ho
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
+    await page.goto(origin);
+    await page.getByRole('heading', { name: 'Find your next role with a clearer plan.' }).waitFor();
+    if (process.env.ORBIT_TEST_LANDING_SCREENSHOT) await page.screenshot({ path: process.env.ORBIT_TEST_LANDING_SCREENSHOT, fullPage: true });
+    await page.getByRole('button', { name: 'Resume advice' }).click();
+    await page.getByRole('heading', { name: 'Choose your strongest resume' }).waitFor();
+    await page.getByRole('button', { name: 'Track', exact: true }).click();
+    await page.getByRole('heading', { name: 'Keep applications organized' }).waitFor();
+    await page.getByRole('button', { name: 'Sign in' }).first().click();
+    await page.getByRole('heading', { name: 'Welcome back' }).waitFor();
+    await page.getByRole('button', { name: /Back to Orbit/ }).click();
+    await page.getByRole('button', { name: 'Create account' }).waitFor();
+    await page.getByRole('button', { name: 'Create account' }).click();
+    await page.getByRole('heading', { name: 'Create your account' }).waitFor();
+    await page.getByRole('button', { name: /Back to Orbit/ }).click();
     const login = await context.request.post(origin + '/api/auth/login', { headers: { 'X-Orbit': '1', Origin: origin }, data: { email: 'test@example.org', password: 'fixture-password' } });
     assert(login.ok(), 'Fixture login');
     await page.goto(origin);
@@ -28,6 +42,8 @@ const server = spawn(process.env.ORBIT_TEST_PYTHON || 'python', ['-m', 'tests.ho
     if (process.env.ORBIT_TEST_SCREENSHOT) await page.screenshot({ path: process.env.ORBIT_TEST_SCREENSHOT, fullPage: true });
     await page.getByRole('button', { name: /Upload a resume/ }).click();
     await page.getByRole('heading', { name: 'Resume library' }).first().waitFor();
+    await page.locator('input[type=file]').first().setInputFiles(path.join(dir, 'sample-resume.pdf'));
+    await page.getByText('sample-resume.pdf', { exact: false }).first().waitFor();
     await page.getByRole('link', { name: 'Technical jobs' }).click();
     await page.getByText('Software Engineering Intern', { exact: true }).first().waitFor();
     await page.getByPlaceholder('Search jobs or companies').fill('nothing-matches');
@@ -38,11 +54,28 @@ const server = spawn(process.env.ORBIT_TEST_PYTHON || 'python', ['-m', 'tests.ho
     await page.getByLabel('Board keywords').waitFor();
     await page.getByText('Software Engineering Intern', { exact: true }).first().click();
     await page.getByText('Build and test Python and SQL services.', { exact: false }).first().waitFor();
+    await page.getByRole('button', { name: 'Review advice' }).waitFor();
+    await page.getByRole('button', { name: 'Review advice' }).click();
+    await page.getByText('Download original', { exact: true }).waitFor();
+    await page.getByText('How to install and use the extension').click();
+    await page.getByText(/Select the folder containing manifest.json/).waitFor();
     await page.getByRole('button', { name: 'More tools' }).click();
     await page.getByRole('link', { name: 'Analytics' }).click();
     await page.getByRole('heading', { name: 'Analytics' }).first().waitFor();
     await page.getByRole('link', { name: 'Calendar' }).click();
     await page.getByRole('heading', { name: 'Calendar' }).first().waitFor();
+    for (const [route, heading] of [
+      ['profile', 'My resumes'], ['resumes', 'Resume library'], ['autofill', 'Autofill'],
+      ['technical-jobs', 'Technical jobs'], ['sales-jobs', 'Sales jobs'],
+      ['applications', 'Applications'], ['applied-jobs', 'Applied jobs'],
+      ['expired', 'Expired'], ['calendar', 'Calendar'], ['analytics', 'Analytics'],
+      ['activity', 'Activity'], ['settings', 'Settings'],
+    ]) {
+      await page.goto(origin + '/' + route + '/');
+      await page.getByRole('heading', { name: heading, exact: true }).first().waitFor();
+    }
+    await page.goto(origin + '/analytics/');
+    await page.getByRole('heading', { name: 'Your insights start with an application' }).waitFor();
     const mobile = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true });
     await mobile.addCookies(await context.cookies());
     const small = await mobile.newPage();

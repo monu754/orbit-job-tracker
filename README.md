@@ -84,6 +84,8 @@ The launcher starts both servers, opens the browser and stops both when you pres
 
 ## Search and review resumes
 
+Visitors can explore the public interactive preview before signing in. Job details show a compact resume recommendation with a link to the full advice. Match explanations, posting check dates and extension installation steps are available in the workspace.
+
 The overview guides new users through profile setup, resume upload and job discovery. The sidebar keeps daily workflows visible and groups secondary pages under **More tools**. Job listings show available pay, matching skills and deadlines. The external board directory is expandable below the results.
 
 1. Choose **Technical jobs** or **Sales jobs**. **Refresh feeds** checks public employer listings through Greenhouse and Lever. The default list now includes Datadog, Druva, Everpure (the purestorage board), HackerRank, Anthropic, Sumo Logic, Paytm and JumpCloud. Use **Search other job boards** for 20 external sites. Expand **Browse 10 more sites** for boards that require you to paste the keywords yourself. Confirm the employer posting before using **Import URL**. External results stay separate from the verified feed.

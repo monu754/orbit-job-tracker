@@ -2014,3 +2014,95 @@ header {
   .setupSteps { grid-template-columns: 1fr; }
   .overviewPage .empty { flex-wrap: wrap; }
 }
+
+/* Public introduction and product guidance */
+.landing {
+  min-height: 100vh;
+  background: linear-gradient(155deg, var(--panel), var(--bg) 65%);
+  color: var(--ink);
+}
+.landingNav {
+  max-width: 1320px;
+  margin: auto;
+  padding: 22px 5%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.landingNav .brand { color: var(--ink); }
+.landingHero {
+  max-width: 1320px;
+  margin: auto;
+  padding: clamp(45px, 8vw, 120px) 5%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: clamp(28px, 5vw, 80px);
+}
+.landingIntro { display: grid; gap: 22px; justify-items: start; }
+.landingTag {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 20px;
+  background: var(--pale);
+  color: var(--green);
+  font-size: 13px;
+  font-weight: 650;
+}
+.landingTag svg { width: 16px; height: 16px; }
+.landingIntro h1 {
+  font-size: clamp(38px, 5vw, 72px);
+  line-height: 1.06;
+  letter-spacing: -0.055em;
+  max-width: 650px;
+}
+.landingIntro p { font-size: clamp(16px, 1.6vw, 20px); max-width: 520px; color: var(--soft); }
+.landingPreview {
+  border: 1px solid #b9dfcf;
+  border-radius: 22px;
+  overflow: hidden;
+  background: var(--panel);
+  box-shadow: 0 24px 70px #174b3820;
+}
+.previewHeader {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 18px 22px;
+  background: #123b32;
+  color: white;
+  font-weight: 700;
+}
+.previewHeader span { margin-left: auto; font-size: 11px; color: #c3e9d9; font-weight: 500; }
+.previewTabs { display: flex; gap: 5px; padding: 12px; border-bottom: 1px solid var(--line); }
+.previewTabs button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 9px 5px; border-radius: 8px; font-size: 13px; }
+.previewTabs button[aria-pressed="true"] { background: var(--pale); color: var(--green); font-weight: 650; }
+.previewTabs svg, .previewExample > svg { width: 17px; height: 17px; }
+.previewContent { display: grid; gap: 12px; padding: clamp(18px, 3vw, 32px); }
+.previewExample, .compactAdvice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--pale);
+}
+.previewExample small, .compactAdvice small { display: block; margin-top: 4px; }
+.compactAdvice { justify-content: space-between; flex-wrap: wrap; }
+.installGuide, .scoreHelp { margin-top: 10px; font-size: 13px; }
+.installGuide summary, .scoreHelp summary { cursor: pointer; color: var(--green); font-weight: 600; }
+.installGuide ol { list-style: decimal; padding-left: 22px; display: grid; gap: 8px; margin-top: 12px; }
+.scoreHelp p { margin-top: 8px; }
+.analyticsIntro { display: grid; justify-items: start; gap: 10px; }
+.authBack { margin: 10px 0; }
+@media (max-width: 760px) {
+  .landingHero { grid-template-columns: 1fr; padding: 34px 5% 50px; }
+  .landingNav { padding: 15px 5%; }
+  .landingIntro { gap: 15px; }
+  .landingIntro h1 { font-size: clamp(34px, 9vw, 52px); }
+  .previewTabs button { font-size: 12px; }
+}
