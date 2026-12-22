@@ -12,6 +12,7 @@ export const sections = {
   Analytics: "/analytics",
   Activity: "/activity",
   Settings: "/settings",
+  "Discovery preferences": "/discovery",
   "Job details": "/job",
 } as const;
 

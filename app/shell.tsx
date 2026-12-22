@@ -49,7 +49,7 @@ import {
   fmt,
   day,
   offset,
-  rank,
+  personalRank,
   stats,
   labels,
   download,
@@ -64,6 +64,7 @@ import {
   AppliedJobs,
 } from "./jobs";
 import { Analytics, Calendar, Resumes, Week, Activity } from "./workspace";
+import { DiscoverySettings } from "./discovery-settings";
 
 const nav = [
   ["Overview", LayoutDashboard],
@@ -345,7 +346,7 @@ function Login({ onSuccess, initialMode, onBack }: { onSuccess: () => Promise<vo
 }
 function Overview() {
   const { d, go, open, scan } = useApp();
-  const [sales, setSales] = useState(false);
+  const [sales, setSales] = useState(d.preferences?.roles === "sales");
   const destination = sales ? "Sales jobs" : "Technical jobs";
   const name = d.profile.name?.split(" ")[0],
     values = stats(d);
@@ -356,10 +357,10 @@ function Overview() {
         fresh(j) &&
         !j.match.risk &&
         j.sales === sales &&
-        !j.match.warnings.some((w) => /graduation/.test(w)) &&
-        j.match.years <= 1,
+        d.matchFeedback?.[String(j.id)] !== "not-helpful" &&
+        (d.preferences?.level === "all" || (!j.match.warnings.some((w) => /graduation/.test(w)) && j.match.years <= 1)),
     )
-    .sort((a, b) => rank(b) - rank(a));
+    .sort((a, b) => personalRank(b, d) - personalRank(a, d));
   const next = schedule(d).filter(
     (a) => a.date >= day() || a.kind === "Follow-up",
   );
@@ -422,15 +423,22 @@ function Overview() {
           </div>
           <div className="setupSteps">
             {setup.map((step, i) => (
-              <button key={step.title} onClick={() => go(step.page)}>
+              <button key={step.title} disabled={i === 2 && d.scanning} onClick={() => {
+                if (i === 2 && !step.done) scan();
+                go(step.page);
+              }}>
                 <i className={step.done ? "complete" : ""}>{step.done ? <Check /> : i + 1}</i>
-                <span>{step.title}<small>{step.done ? "Completed" : "Open step"}</small></span>
+                <span>{step.title}<small>{step.done ? "Completed" : i === 2 ? "Refresh employer feeds" : "Open step"}</small></span>
                 <ChevronRight />
               </button>
             ))}
           </div>
         </section>
       )}
+      {!d.preferences?.roles && <section className="panel pad preferencePrompt">
+        <div><h2>Personalize your matches</h2><p>Choose role types, locations and experience level to prioritize relevant openings.</p></div>
+        <button className="outline" onClick={() => go("Discovery preferences")}>Set preferences <ArrowRight /></button>
+      </section>}
       <div className="sectionTitle">
         <h2>Search overview</h2>
         <button className="link" onClick={() => go("Analytics")}>
@@ -542,6 +550,7 @@ function SettingsPage() {
   return (
     <div className="cols">
       <div className="stack">
+        <DiscoverySettings />
         <section className="panel pad">
           <h2>Job discovery</h2>
           <p>
@@ -654,13 +663,12 @@ export default function Shell({
   const [authMode, setAuthMode] = useState<"login" | "register" | null>(null);
   const [allowSignup, setAllowSignup] = useState(false);
   useEffect(() => {
-    if (d !== null) return;
     let active = true;
     api("auth/options").then((options) => {
       if (active) setAllowSignup(!!options.allowSignup);
     }).catch(() => {});
     return () => { active = false; };
-  }, [d]);
+  }, []);
   const dlg = useRef<HTMLDialogElement>(null);
   const [routeJob, setRouteJob] = useState<number | null>(null);
   const [disconnected, setDisconnected] = useState(false);
@@ -797,7 +805,17 @@ export default function Shell({
   if (!d)
     return (
       <div className={dark ? "dark" : ""}>
-        {d === undefined ? (
+        {authMode ? (
+          <Login initialMode={authMode} onBack={() => setAuthMode(null)} onSuccess={async () => {
+            await reload();
+            setAuthMode(null);
+          }} />
+        ) : d === undefined && page === "Overview" ? (
+          <>
+            <Landing allowSignup={allowSignup} onSignIn={() => setAuthMode("login")} onRegister={() => setAuthMode("register")} />
+            {disconnected && <div className="connectionNotice" role="status">Workspace connection is taking longer than expected. <button className="link" onClick={() => void run(reload)}>Retry connection</button></div>}
+          </>
+        ) : d === undefined ? (
           <div className="empty" role="status">
             {disconnected ? (
               <>
@@ -821,15 +839,6 @@ export default function Shell({
               </>
             )}
           </div>
-        ) : authMode ? (
-          <Login
-            initialMode={authMode}
-            onBack={() => setAuthMode(null)}
-            onSuccess={async () => {
-              await reload();
-              setAuthMode(null);
-            }}
-          />
         ) : (
           <Landing allowSignup={allowSignup} onSignIn={() => setAuthMode("login")} onRegister={() => setAuthMode("register")} />
         )}
@@ -1050,6 +1059,8 @@ export default function Shell({
                   </div>
                 );
               })()
+            ) : page === "Discovery preferences" ? (
+              <DiscoverySettings />
             ) : page === "Settings" ? (
               <SettingsPage />
             ) : null}

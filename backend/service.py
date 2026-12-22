@@ -8,7 +8,7 @@ from urllib.parse import parse_qs, urlsplit
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from .db import Event, Job, Session, User
+from .db import DiscoverySettings, Event, Job, Session, User
 from .discovery import GREENHOUSE, LEVER, discover, url_ok
 from .matching import assess
 from .verification import TTL, proof, same_post, status
@@ -199,7 +199,10 @@ def scan(uid):
         running.add(uid)
     try:
         checked_at = time.time()
-        items, errors = discover()
+        with Session() as db:
+            settings = db.get(DiscoverySettings, uid)
+            extra = (settings.preferences or {}).get("boards", {}) if settings else {}
+        items, errors = discover(extra) if any(extra.values()) else discover()
         with Session() as db:
             user = db.get(User, uid)
             count = 0
@@ -217,7 +220,7 @@ def scan(uid):
                 )
                 if record(db, user, fields, auto=True, verification=check):
                     count += 1
-            checked = set(GREENHOUSE + LEVER) - set(errors) - {""}
+            checked = set(GREENHOUSE + LEVER + extra.get("greenhouse", []) + extra.get("lever", [])) - set(errors) - {""}
             verified = 0
             expired = 0
             newly_expired = 0

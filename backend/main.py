@@ -1,5 +1,6 @@
 import hashlib
 import os
+import re
 import secrets
 import threading
 import time
@@ -30,6 +31,7 @@ from .assistant import classify_sections
 from .comparison import compare
 from .db import (
     ApplicationDefaults,
+    DiscoverySettings,
     Event,
     Job,
     Login,
@@ -243,7 +245,10 @@ def state(u=Depends(current), db=Depends(database)):
     def rows(table):
         return db.query(table).filter_by(owner=u.id).order_by(table.id.desc())
 
+    discovery = db.get(DiscoverySettings, u.id)
     return dict(
+        preferences=(discovery.preferences or {}) if discovery else {},
+        matchFeedback=(discovery.feedback or {}) if discovery else {},
         email=u.email,
         profile=u.profile,
         auto=bool(u.auto),
@@ -506,6 +511,53 @@ def upload(
     db.add(ResumeProfile(resume=r.id, profile=profile))
     db.commit()
     return profile
+
+
+class Boards(BaseModel):
+    greenhouse: list[str] = Field(default_factory=list, max_length=5)
+    lever: list[str] = Field(default_factory=list, max_length=5)
+
+
+class DiscoveryPreferences(BaseModel):
+    roles: Literal["both", "technical", "sales"] = "both"
+    locations: list[str] = Field(default_factory=list, max_length=8)
+    level: Literal["early", "all"] = "early"
+    boards: Boards = Field(default_factory=Boards)
+
+
+@app.post("/api/discovery/preferences")
+def discovery_preferences(data: DiscoveryPreferences, u=Depends(current), db=Depends(database)):
+    values = data.model_dump()
+    values["locations"] = list(dict.fromkeys(s.strip()[:60] for s in data.locations if s.strip()))
+    for provider in values["boards"]:
+        boards = values["boards"][provider]
+        if any(not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", b) for b in boards):
+            raise HTTPException(422, "Use board identifiers containing letters, numbers, hyphens or underscores.")
+        values["boards"][provider] = list(dict.fromkeys(boards))
+    row = db.get(DiscoverySettings, u.id)
+    if not row:
+        row = DiscoverySettings(owner=u.id, feedback={})
+        db.add(row)
+    row.preferences = values
+    db.commit()
+    return values
+
+
+@app.post("/api/jobs/{id}/feedback")
+def match_feedback(id: int, value: Literal["helpful", "not-helpful", "clear"], u=Depends(current), db=Depends(database)):
+    owned(db, Job, id, u)
+    row = db.get(DiscoverySettings, u.id)
+    if not row:
+        row = DiscoverySettings(owner=u.id, preferences={})
+        db.add(row)
+    feedback = dict(row.feedback or {})
+    if value == "clear":
+        feedback.pop(str(id), None)
+    else:
+        feedback[str(id)] = value
+    row.feedback = feedback
+    db.commit()
+    return {"value": value}
 
 
 @app.post("/api/profile")

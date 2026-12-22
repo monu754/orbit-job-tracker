@@ -105,7 +105,7 @@ export function Week() {
   );
 }
 export function Calendar() {
-  const { d, open } = useApp(),
+  const { d, open, go } = useApp(),
     [date, set] = useState(new Date()),
     [selectedDay, selectDay] = useState(""),
     all = agenda(d),
@@ -194,6 +194,14 @@ export function Calendar() {
           )}
         </div>
         <p>Counts include jobs marked as applied on each date.</p>
+        {!all.some((a) => selectedDay ? a.date === selectedDay : a.date.startsWith(day(first).slice(0, 7))) && (
+          <div className="empty resultEmpty calendarEmpty">
+            <CalendarDays />
+            <strong>No applications recorded for this period.</strong>
+            <small>Mark a job as applied after submitting it to see it here.</small>
+            <button className="outline" onClick={() => go("Applied jobs")}>View applied jobs</button>
+          </div>
+        )}
         {all
           .filter((a) =>
             selectedDay
@@ -924,6 +932,7 @@ export function Analytics() {
           and rejections.
         </small>
       </div>
+      {!!submitted.length && <>
       <button className="outline" onClick={() => set(!month)}>
         Group by {month ? "week" : "month"}
       </button>
@@ -957,6 +966,8 @@ export function Analytics() {
           data={group(d.jobs, (j) => j.salary || "Undisclosed")}
         />
       </div>
+      </>}
+      {!submitted.length && !!gaps.length && <Chart title="Average match by category (%)" data={gaps} />}
     </div>
   );
 }

@@ -20,6 +20,12 @@ In **My resumes**, keep the source files you want to compare, such as an enginee
 
 ## Find and track jobs
 
+Use **Overview → Set preferences** to prioritize technical or sales roles, locations and experience levels. Preferred locations and roles boost recommendation order. Early career limits the Overview recommendations. Other roles remain available in the job lists.
+
+Under **Discovery preferences**, optionally add up to five public board identifiers per provider. For example, the company part of a Greenhouse or Lever board URL is its identifier. Save, then choose **Refresh saved feeds**. Supported discovery focuses on India roles. Global defaults can be changed with `GREENHOUSE` and `LEVER` in the server configuration.
+
+On a job’s **Match** tab, mark a recommendation helpful or not helpful if you wish. Helpful roles move up in recommendation order. Not helpful roles are removed from Overview recommendations and move down in the default job sort. Clear feedback to restore normal ranking.
+
 1. Open **Technical jobs** or **Sales jobs** and choose **Refresh feeds**. The app searches configured public Greenhouse and Lever boards for relevant India openings. Configure comma-separated board names with `GREENHOUSE` and `LEVER` in `.env`. Restart after changing settings. Pay stays undisclosed when the employer gives no figure.
 2. Edit **Board keywords** to search HiringCafe, Glassdoor, LinkedIn, Indeed, Naukri, Foundit, Shine, TimesJobs, Google Careers or Amazon Jobs. For Wellfound, Internshala, Cutshort, YC Startups, Unstop, Freshersworld, Apna, Weekday, Hirist or iimjobs, choose **Copy**, expand **Browse 10 more sites** and paste the keywords on the site. Some sites reset filters or require sign-in. Use **Import URL** with the employer link. Enter the description and details manually for unsupported sites. Only supported employer feeds can verify an opening automatically.
 3. Bookmark a job to move it into Applications. Open it to change stages, use Edit for dates, recruiter, pay and notes, or log responses in History. Stage changes only update your records. They never submit anything. Calendar suggests a follow-up seven days after an application without a recorded response. Notifications are in-app. Find closed postings in **Expired**.

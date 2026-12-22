@@ -84,6 +84,8 @@ The launcher starts both servers, opens the browser and stops both when you pres
 
 ## Search and review resumes
 
+Choose **Set preferences** on Overview to prioritize roles, locations and experience level. Optional feedback on a match changes its recommendation order. Discovery preferences also accept additional Greenhouse and Lever board identifiers. The default lists include sources such as [Enterpret](https://job-boards.greenhouse.io/enterpret), [DevRev](https://job-boards.greenhouse.io/devrev), [Wayground](https://jobs.lever.co/Wayground) and [Hevo Data](https://jobs.lever.co/hevodata). Server configuration can override the defaults.
+
 Visitors can explore the public interactive preview before signing in. Job details show a compact resume recommendation with a link to the full advice. Match explanations, posting check dates and extension installation steps are available in the workspace.
 
 The overview guides new users through profile setup, resume upload and job discovery. The sidebar keeps daily workflows visible and groups secondary pages under **More tools**. Job listings show available pay, matching skills and deadlines. The external board directory is expandable below the results.

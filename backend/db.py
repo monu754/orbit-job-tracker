@@ -44,6 +44,13 @@ class ApplicationDefaults(Base):
     answers = Column(JSON, default=dict, nullable=False)
 
 
+class DiscoverySettings(Base):
+    __tablename__ = "discovery_settings"
+    owner = Column(ForeignKey("users.id"), primary_key=True)
+    preferences = Column(JSON, default=dict, nullable=False)
+    feedback = Column(JSON, default=dict, nullable=False)
+
+
 class Login(Base):
     __tablename__ = "sessions"
     digest = Column(String, primary_key=True)

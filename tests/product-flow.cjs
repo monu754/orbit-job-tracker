@@ -17,6 +17,15 @@ const server = spawn(process.env.ORBIT_TEST_PYTHON || 'python', ['-m', 'tests.ho
     }
     assert(ready, 'Fixture started');
     browser = await chromium.launch({ executablePath: process.env.ORBIT_TEST_CHROME || undefined, headless: true });
+    const slow = await browser.newContext();
+    const slowPage = await slow.newPage();
+    let release;
+    const delayed = new Promise(resolve => { release = resolve; });
+    await slowPage.route('**/api/state', async route => { await delayed; await route.continue().catch(() => {}); });
+    await slowPage.goto(origin);
+    await slowPage.getByRole('heading', { name: 'Find your next role with a clearer plan.' }).waitFor();
+    release();
+    await slow.close();
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await context.newPage();
     const errors = [];
@@ -39,6 +48,17 @@ const server = spawn(process.env.ORBIT_TEST_PYTHON || 'python', ['-m', 'tests.ho
     assert(login.ok(), 'Fixture login');
     await page.goto(origin);
     await page.getByRole('heading', { name: 'Set up your job search' }).waitFor();
+    await page.getByRole('button', { name: 'Set preferences' }).click();
+    await page.getByLabel('Preferred roles').selectOption('sales');
+    await page.getByLabel('Preferred locations').fill('Pune, Remote');
+    await page.getByText('Add employer job boards').click();
+    await page.getByLabel('Greenhouse identifiers').fill('exampleboard');
+    await page.getByRole('button', { name: 'Save preferences' }).click();
+    await page.getByText('Discovery preferences saved').waitFor();
+    await page.reload();
+    assert.equal(await page.getByLabel('Preferred roles').inputValue(), 'sales');
+    assert.equal(await page.getByLabel('Preferred locations').inputValue(), 'Pune, Remote');
+    await page.getByRole('link', { name: 'Overview' }).click();
     if (process.env.ORBIT_TEST_SCREENSHOT) await page.screenshot({ path: process.env.ORBIT_TEST_SCREENSHOT, fullPage: true });
     await page.getByRole('button', { name: /Upload a resume/ }).click();
     await page.getByRole('heading', { name: 'Resume library' }).first().waitFor();
@@ -59,6 +79,10 @@ const server = spawn(process.env.ORBIT_TEST_PYTHON || 'python', ['-m', 'tests.ho
     await page.getByText('Download original', { exact: true }).waitFor();
     await page.getByText('How to install and use the extension').click();
     await page.getByText(/Select the folder containing manifest.json/).waitFor();
+    await page.getByRole('link', { name: 'Match', exact: true }).click();
+    await page.getByRole('button', { name: 'Not helpful' }).click();
+    await page.getByRole('button', { name: 'Clear feedback' }).waitFor();
+    await page.getByRole('button', { name: 'Clear feedback' }).click();
     await page.getByRole('button', { name: 'More tools' }).click();
     await page.getByRole('link', { name: 'Analytics' }).click();
     await page.getByRole('heading', { name: 'Analytics' }).first().waitFor();
@@ -70,6 +94,7 @@ const server = spawn(process.env.ORBIT_TEST_PYTHON || 'python', ['-m', 'tests.ho
       ['applications', 'Applications'], ['applied-jobs', 'Applied jobs'],
       ['expired', 'Expired'], ['calendar', 'Calendar'], ['analytics', 'Analytics'],
       ['activity', 'Activity'], ['settings', 'Settings'],
+      ['discovery', 'Discovery preferences'],
     ]) {
       await page.goto(origin + '/' + route + '/');
       await page.getByRole('heading', { name: heading, exact: true }).first().waitFor();
@@ -84,6 +109,8 @@ const server = spawn(process.env.ORBIT_TEST_PYTHON || 'python', ['-m', 'tests.ho
     await small.getByRole('button', { name: 'Menu' }).click();
     await small.getByRole('link', { name: 'Sales jobs' }).click();
     await small.getByText('No verified sales roles yet').waitFor();
+    await small.goto(origin + '/job?job=1');
+    await small.locator('.mobileApplyBar').getByRole('link', { name: 'Apply' }).waitFor();
     assert.deepEqual(errors, [], 'No browser runtime errors');
     console.log('Product flow passed: onboarding, resume navigation, job search, directory, details, tools, calendar, mobile empty state.');
   } finally { if (browser) await browser.close(); server.kill(); }

@@ -29,7 +29,7 @@ import {
   fresh,
   fmt,
   Job,
-  rank,
+  personalRank,
   stages,
   useApp,
   download,
@@ -259,6 +259,7 @@ function Filters({
   jobs: Job[];
   applied?: boolean;
 }) {
+  const { d } = useApp();
   const [f, set] = useState<Record<string, string>>({}),
     [show, toggle] = useState(false);
   const field = (k: string) => ({
@@ -296,7 +297,7 @@ function Filters({
           ? (a.deadline || "z").localeCompare(b.deadline || "z")
           : applied
             ? (b.applied || "").localeCompare(a.applied || "") || b.id - a.id
-            : rank(b) - rank(a),
+            : personalRank(b, d) - personalRank(a, d),
   );
   return (
     <div className="panel">
@@ -462,8 +463,11 @@ export function AppliedJobs() {
       {jobs.length ? (
         <Filters jobs={jobs} applied />
       ) : (
-        <div className="panel empty">
-          No applications recorded in this category.
+        <div className="panel empty resultEmpty">
+          <BriefcaseBusiness />
+          <strong>No applications recorded in this category.</strong>
+          <small>After submitting on the employer site, mark the role as applied.</small>
+          <button className="outline" onClick={() => go(category === "sales" ? "Sales jobs" : "Technical jobs")}>Explore jobs</button>
         </div>
       )}
     </div>
@@ -871,8 +875,16 @@ export function JobPanel({ job, edit }: { job: Partial<Job>; edit: boolean }) {
     resume: file?.id ?? null,
     destination: j.applyUrl,
   };
+  const feedback = d.matchFeedback?.[String(j.id)];
+  const sendFeedback = (value: "helpful" | "not-helpful" | "clear") => {
+    void run(async () => {
+      await api("jobs/" + j.id + "/feedback?value=" + value, {});
+      await reload();
+    }, "Match feedback saved");
+  };
   return (
-    <div className="stack">
+    <div className={"stack jobDetail" + (canApply && hosted ? " hasMobileApply" : "")}>
+      {canApply && hosted && <div className="mobileApplyBar"><span>Employer application</span><a className="primary" href={j.url} target="_blank" rel="noopener noreferrer">Apply <ArrowUpRight /></a></div>}
       <div className="row">
         <Logo company={j.company} />
         <div>
@@ -1018,7 +1030,7 @@ export function JobPanel({ job, edit }: { job: Partial<Job>; edit: boolean }) {
           {canApply &&
             (hosted ? (
               <a
-                className="primary"
+                className="primary desktopApply"
                 href={j.url}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -1174,6 +1186,15 @@ export function JobPanel({ job, edit }: { job: Partial<Job>; edit: boolean }) {
               <summary>How is this match estimated?</summary>
               <p>Orbit compares your active profile with the posting using skill coverage, text similarity, experience level, location and role preferences. Review the requirements and any warnings yourself.</p>
             </details>
+          </section>
+          <section className="panel pad matchFeedback">
+            <strong>Was this recommendation useful?</strong>
+            <small>Optional feedback affects this role’s recommendation order.</small>
+            <div className="row wrap">
+              <button className="outline" aria-pressed={feedback === "helpful"} disabled={busy} onClick={() => sendFeedback("helpful")}>Helpful</button>
+              <button className="outline" aria-pressed={feedback === "not-helpful"} disabled={busy} onClick={() => sendFeedback("not-helpful")}>Not helpful</button>
+              {feedback && <button className="link" disabled={busy} onClick={() => sendFeedback("clear")}>Clear feedback</button>}
+            </div>
           </section>
           <h3>Matched skills</h3>
           <div className="row wrap">

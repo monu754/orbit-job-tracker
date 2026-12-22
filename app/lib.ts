@@ -67,6 +67,13 @@ export type Job = {
   };
 };
 export type Data = {
+  preferences?: {
+    roles?: "both" | "technical" | "sales";
+    locations?: string[];
+    level?: "early" | "all";
+    boards?: { greenhouse: string[]; lever: string[] };
+  };
+  matchFeedback?: Record<string, "helpful" | "not-helpful">;
   defaults: AutofillAnswers;
   jobs: Job[];
   resumes: { id: number; name: string; created: string; generated: boolean }[];
@@ -233,6 +240,15 @@ export function rank(j: Job) {
     (j.match.risk || expired(j) ? 200 : 0) +
     (j.salary && !/unpaid/i.test(j.salary) ? 5 : 0)
   );
+}
+export function personalRank(j: Job, d: Data) {
+  const p = d.preferences;
+  const location = j.location.toLowerCase();
+  const preferredCity = p?.locations?.some((c) => location.includes(c.toLowerCase()));
+  const preferredRole = p?.roles === (j.sales ? "sales" : "technical");
+  const feedback = d.matchFeedback?.[String(j.id)];
+  return rank(j) + (preferredCity ? 12 : 0) + (preferredRole ? 8 : 0) +
+    (feedback === "helpful" ? 15 : feedback === "not-helpful" ? -1000 : 0);
 }
 async function readWorkspace(path: string, options: RequestInit) {
   // Only these read-only requests may be retried during a hosting cold start.

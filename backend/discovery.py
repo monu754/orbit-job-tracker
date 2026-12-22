@@ -12,9 +12,10 @@ from .verification import CLOSED, closing_date
 GREENHOUSE = os.getenv(
     "GREENHOUSE",
     "stripe,twilio,okta,cloudflare,rubrik,databricks,mongodb,grafanalabs,groww,coinbase,reddit,razorpaysoftwareprivatelimited,elastic,zscaler,toast,gitlab,instawork,airbnb,newrelic,workato,samsara,lyft,"
-    "datadog,druva,purestorage,hackerrank,anthropic,sumologic",
+    "datadog,druva,purestorage,hackerrank,anthropic,sumologic,"
+    "enterpret,devrev,energyexemplarllc,coherehealth,nice,anaplan",
 ).split(",")
-LEVER = os.getenv("LEVER", "meesho,zeta,cred,paytm,jumpcloud").split(",")
+LEVER = os.getenv("LEVER", "meesho,zeta,cred,paytm,jumpcloud,Wayground,hevodata,weekdayworks,drivetrain").split(",")
 SALES = re.compile(
     r"\b(?:sales|presales|pre[ -]sales|account executive|account representative|"
     r"business development|SDR|BDR|solutions? (?:consultant|engineer)|inside sales|"
@@ -150,6 +151,16 @@ def fetch(board, lever=False, single=""):
             "mongodb": "MongoDB",
             "phonepe": "PhonePe",
             "highlevel": "HighLevel",
+              "enterpret": "Enterpret",
+              "devrev": "DevRev",
+              "energyexemplarllc": "Energy Exemplar",
+              "coherehealth": "Cohere Health",
+              "nice": "NICE",
+              "anaplan": "Anaplan",
+              "Wayground": "Wayground",
+              "hevodata": "Hevo Data",
+              "weekdayworks": "Weekday",
+              "drivetrain": "Drivetrain",
         }.get(board, board.capitalize())
         pay_text = re.search(
             r"(?:₹|INR|Rs\.?)\s*[\d,]+(?:\.\d+)?(?:\s*(?:-|–|to)\s*(?:₹|INR|Rs\.?)?\s*[\d,]+(?:\.\d+)?)?\s*(?:LPA|lakhs?|per (?:month|year|annum)|/\s*(?:mo|month|year))|\b\d+(?:\.\d+)?(?:\s*[-–]\s*\d+)?\s*LPA\b",
@@ -228,12 +239,17 @@ def import_url(url):
     return dict(url=url, source=parts.hostname.removeprefix("www."))
 
 
-def discover():
+def discover(extra=None):
     jobs, errors = [], []
+    extra = extra or {}
+    sources = (
+        list(dict.fromkeys(GREENHOUSE + extra.get("greenhouse", []))),
+        list(dict.fromkeys(LEVER + extra.get("lever", []))),
+    )
     with ThreadPoolExecutor(max_workers=2 if os.getenv("ORBIT_HOSTED") == "1" else 5) as pool:
         tasks = {
             pool.submit(fetch, b, l): b
-            for l, boards in enumerate((GREENHOUSE, LEVER))
+            for l, boards in enumerate(sources)
             for b in boards
             if b
         }
