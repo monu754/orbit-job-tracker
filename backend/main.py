@@ -611,6 +611,21 @@ def download(id: int, preview: bool = False, u=Depends(current), db=Depends(data
     )
 
 
+@app.delete("/api/resumes/{id}")
+def delete_resume(id: int, u=Depends(current), db=Depends(database)):
+    resume = owned(db, Resume, id, u)
+    db.query(Tailored).filter_by(owner=u.id, resume=id).delete(synchronize_session=False)
+    db.query(ResumeProfile).filter_by(resume=id).delete(synchronize_session=False)
+    settings = db.get(ApplicationDefaults, u.id)
+    if settings and (settings.answers or {}).get("resume") == id:
+        settings.answers = {**settings.answers, "resume": None}
+    for job in db.query(Job).filter_by(owner=u.id):
+        if job.fields.get("resume") == id:
+            job.fields = {**job.fields, "resume": None}
+    db.delete(resume)
+    db.commit()
+
+
 class Prompt(BaseModel):
     job: int | None = None
     kind: str = "Search"

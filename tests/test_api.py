@@ -57,8 +57,15 @@ class TestWorkspace(unittest.TestCase):
             self.assertTrue(base64.b64decode(preview["pdf"]).startswith(b"%PDF"))
             self.assertEqual(client.get("/api/state").json()["resumes"], before)
             self.assertEqual(client.post(f"/api/tailor/{job_id}?expected=changed", json={}).status_code, 409)
-            client.post(f"/api/tailor/{job_id}?expected={preview['revision']}", json={}).raise_for_status()
+            saved_id = client.post(f"/api/tailor/{job_id}?expected={preview['revision']}", json={}).json()
             self.assertEqual(len(client.get("/api/state").json()["resumes"]), len(before) + 1)
+            client.post("/api/autofill", json={"resume": saved_id}).raise_for_status()
+            client.post(f"/api/jobs/{job_id}", json=dict(job, resume=saved_id)).raise_for_status()
+            client.delete(f"/api/resumes/{saved_id}").raise_for_status()
+            state = client.get("/api/state").json()
+            self.assertEqual(state["resumes"], before)
+            self.assertIsNone(state["defaults"]["resume"])
+            self.assertIsNone(state["jobs"][0].get("resume"))
 
     def test_hosted_signup(self):
         from backend import main

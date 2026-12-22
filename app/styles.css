@@ -1653,6 +1653,45 @@ aside button span {
 }
 
 /* Shared workspace surfaces and responsive spacing */
+aside .brand {
+  flex-shrink: 0;
+}
+.sidebarNav {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #52746a transparent;
+}
+aside .bottom {
+  flex: 0 0 auto;
+  margin-top: 0;
+  padding-top: 10px;
+  border-top: 1px solid #ffffff1c;
+}
+aside {
+  overflow: hidden;
+}
+.resumeVersionRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding-right: 8px;
+}
+.resumeVersionRow .version {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  overflow-wrap: anywhere;
+  justify-content: flex-start;
+}
+.deleteResume:hover {
+  color: #b83c3c;
+  background: #fce8e8;
+}
 :root {
   --bg: #f3f6f5;
   --line: #dce5e1;

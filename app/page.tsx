@@ -64,6 +64,7 @@ import { Analytics, Calendar, Resumes, Week, Activity } from "./workspace";
 
 const nav = [
   ["Overview", LayoutDashboard],
+  ["My resumes", Files],
   ["Technical jobs", Compass],
   ["Sales jobs", Handshake],
   ["Applications", PanelsTopLeft],
@@ -71,7 +72,6 @@ const nav = [
   ["Expired", Archive],
   ["Calendar", CalendarDays],
   ["Analytics", ChartNoAxesCombined],
-  ["My resumes", Files],
   ["AI assistant", Sparkles],
   ["Activity", History],
   ["Settings", Settings],
@@ -791,38 +791,49 @@ export default function Page() {
         )}
         <aside className={menu ? "show" : ""}>
           <Brand />
-          {nav.map(([s, Icon], i) => (
-            <div key={s}>
-              {["Overview", "My resumes", "Activity"].includes(s) && (
-                <small>
-                  {s === "Overview"
-                    ? "Workspace"
-                    : s === "My resumes"
-                      ? "Tools"
-                      : "Account"}
-                </small>
-              )}
-              <button
-                className={page === s ? "active" : ""}
-                title={s}
-                onClick={() => go(s)}
-              >
-                <Icon />
-                <span>{s}</span>
-                {i === 1 && (
-                  <b>{d.jobs.filter((j) => !j.sales && fresh(j)).length}</b>
+          <nav className="sidebarNav" aria-label="Workspace">
+            {nav.map(([s, Icon]) => (
+              <div key={s}>
+                {[
+                  "Overview",
+                  "Technical jobs",
+                  "AI assistant",
+                  "Activity",
+                ].includes(s) && (
+                  <small>
+                    {s === "Overview"
+                      ? "Workspace"
+                      : s === "Technical jobs"
+                        ? "Job search"
+                        : s === "AI assistant"
+                          ? "Tools"
+                          : "Account"}
+                  </small>
                 )}
-                {s === "Sales jobs" && (
-                  <b>{d.jobs.filter((j) => j.sales && fresh(j)).length}</b>
-                )}
-                {s === "Applied jobs" && (
-                  <b>{d.jobs.filter(submitted).length}</b>
-                )}
-                {s === "Expired" && <b>{d.jobs.filter(expired).length}</b>}
-                {s === "AI assistant" && <span className="ai">AI</span>}
-              </button>
-            </div>
-          ))}
+                <button
+                  className={page === s ? "active" : ""}
+                  title={s === "My resumes" ? "Profile & resumes" : s}
+                  aria-label={s === "My resumes" ? "Profile & resumes" : s}
+                  aria-current={page === s ? "page" : undefined}
+                  onClick={() => go(s)}
+                >
+                  <Icon />
+                  <span>{s === "My resumes" ? "Profile & resumes" : s}</span>
+                  {s === "Technical jobs" && (
+                    <b>{d.jobs.filter((j) => !j.sales && fresh(j)).length}</b>
+                  )}
+                  {s === "Sales jobs" && (
+                    <b>{d.jobs.filter((j) => j.sales && fresh(j)).length}</b>
+                  )}
+                  {s === "Applied jobs" && (
+                    <b>{d.jobs.filter(submitted).length}</b>
+                  )}
+                  {s === "Expired" && <b>{d.jobs.filter(expired).length}</b>}
+                  {s === "AI assistant" && <span className="ai">AI</span>}
+                </button>
+              </div>
+            ))}
+          </nav>
           <div className="bottom">
             <button
               onClick={() =>

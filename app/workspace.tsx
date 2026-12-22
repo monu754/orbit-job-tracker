@@ -10,6 +10,7 @@ import {
   History,
   CalendarDays,
   ShieldCheck,
+  Trash2,
 } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -589,18 +590,43 @@ export function Resumes() {
             the Orbit extension before attaching it.
           </p>
           {d.resumes.map((r) => (
-            <a key={r.id} className="version" href={"/api/resumes/" + r.id}>
-              <FileText />
-              <div>
-                {r.name}
-                <small>
-                  {r.generated ? "Tailored" : "Source"} #{r.id} ·{" "}
-                  {fmt(r.created)}
-                </small>
-              </div>
-              <Download />
-            </a>
+            <div className="resumeVersionRow" key={r.id}>
+              <a className="version" href={"/api/resumes/" + r.id}>
+                <FileText />
+                <div>
+                  {r.name}
+                  <small>
+                    {r.generated ? "Tailored" : "Source"} #{r.id} ·{" "}
+                    {fmt(r.created)}
+                  </small>
+                </div>
+                <Download />
+              </a>
+              <button
+                className="icon deleteResume"
+                aria-label={"Delete " + r.name}
+                title="Delete resume"
+                disabled={busy}
+                onClick={() => {
+                  if (
+                    !window.confirm(
+                      "Delete " +
+                        r.name +
+                        "? This removes the saved file and clears references to it.",
+                    )
+                  )
+                    return;
+                  void run(async () => {
+                    await api("resumes/" + r.id, undefined, "DELETE");
+                    await reload();
+                  }, "Resume deleted");
+                }}
+              >
+                <Trash2 />
+              </button>
+            </div>
           ))}
+          {!d.resumes.length && <small>No saved resumes yet.</small>}
         </section>
       </div>
     </div>
