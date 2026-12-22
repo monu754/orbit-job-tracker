@@ -332,6 +332,31 @@ const html =
     assert.equal(state.jobs[0].status, "Saved");
     await view.close().catch(() => {});
     await target.close();
+    // Opening a listing has no effect on the stage. Recording it is explicit.
+    await p.bringToFront();
+    await panel.getByRole("button", { name: "Mark as applied" }).click();
+    await p.getByText("Recorded in Applied jobs").waitFor();
+    await p.reload();
+    await p.locator('aside button[title="Technical jobs"]').click();
+    await p.getByText("No jobs here yet.").waitFor();
+    await p.locator('aside button[title="Applied jobs"]').click();
+    await p
+      .locator("main")
+      .getByText("Software Engineering Intern", { exact: true })
+      .click();
+    assert.equal(
+      await panel.getByLabel("Status", { exact: true }).inputValue(),
+      "Applied",
+    );
+    await panel.getByLabel("Status", { exact: true }).selectOption("Interview");
+    await p.getByText("Stage updated").waitFor();
+    await p.keyboard.press("Escape");
+    await p
+      .locator("main .jobRow")
+      .getByText("Interview", { exact: true })
+      .waitFor();
+    await p.locator('aside button[title="Technical jobs"]').click();
+    await p.getByText("No jobs here yet.").waitFor();
     const external = "https://example.org/register";
     await browser.route(external, (r) =>
       r.fulfill({

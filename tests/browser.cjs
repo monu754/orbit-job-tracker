@@ -246,9 +246,13 @@ async function test() {
     await click("Calendar");
     await p.waitForSelector(".month");
     await click("Technical jobs");
-    await click("Filters · 1");
+    await click("Filters · 0");
     await p.getByLabel("Location").fill("Mumbai");
     await p.getByText("No jobs here yet.").waitFor();
+    await click("Applied jobs");
+    await p.locator("main").getByText("Python Engineer").waitFor();
+    await p.getByLabel("Applied job category").selectOption("sales");
+    await p.getByText("No applications recorded in this category.").waitFor();
     await click("Sales jobs");
     await click("Add application");
     await dialog
@@ -343,7 +347,11 @@ async function test() {
       0,
     );
     await click("Technical jobs");
-    await p.locator("main").getByText("Python Engineer").waitFor();
+    await p.getByText("No jobs here yet.").waitFor();
+    assert.equal(
+      await p.locator("main").getByText("Python Engineer").count(),
+      0,
+    );
     assert.equal(
       await p
         .locator("main")
@@ -367,6 +375,8 @@ async function test() {
       .locator("main")
       .getByText("No jobs here yet.")
       .waitFor({ timeout: 12000 });
+    await click("Applied jobs");
+    await p.locator("main").getByText("Python Engineer").waitFor();
     await click("Applications");
     assert.equal(
       await p

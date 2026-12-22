@@ -21,6 +21,8 @@ Complete the dependency and environment steps in [first-time setup](../README.md
 
 When changing the PDF template, increment `RENDER_VERSION` in `backend/tailoring.py` to avoid reusing a previously rendered file. Only generated versions support inline preview. Use synthetic profiles in tests. Keep real documents, private screenshots and downloaded extension bundles outside Git.
 
+With a hosted build, run `node tests/recovery.cjs out` to simulate temporary gateway errors on a local server. It checks recovery from failed document and workspace requests and confirms that the service worker never caches account data or replays writes. The worker runs only for the hosted build and handles only root-page navigation. The first visit requires a successful page load before the browser can install it.
+
 ## Development servers
 
 Stop the daily launcher first to free ports 8010 and 3000. Start two terminals in the same project directory.

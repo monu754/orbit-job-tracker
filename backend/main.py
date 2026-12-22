@@ -99,7 +99,10 @@ def digest(value):
 
 
 def current(req: Request, db=Depends(database)):
-    session = db.get(Login, digest(req.cookies.get("orbit", "")))
+    token = req.cookies.get("orbit")
+    if not token:
+        raise HTTPException(401, "Sign in to continue")
+    session = db.get(Login, digest(token))
     if not session or session.expires < time.time():
         raise HTTPException(401, "Sign in to continue")
     return db.get(User, session.owner)

@@ -25,6 +25,8 @@ import {
   day,
   expired,
   verified,
+  submitted,
+  fresh,
   fmt,
   Job,
   rank,
@@ -77,6 +79,7 @@ export function Rows({ jobs }: { jobs: Job[] }) {
               <small>
                 {j.company.replace(" Job Board", "")} <span>·</span>{" "}
                 {j.location || j.source} · {j.availability}
+                {j.applied && " · Applied " + fmt(j.applied)}
                 {expired(j) &&
                   (j.availability === "Closed"
                     ? j.expiredAt
@@ -241,7 +244,13 @@ function BoardSearch({ sales }: { sales: boolean }) {
     </section>
   );
 }
-function Filters({ jobs }: { jobs: Job[] }) {
+function Filters({
+  jobs,
+  applied = false,
+}: {
+  jobs: Job[];
+  applied?: boolean;
+}) {
   const [f, set] = useState<Record<string, string>>({}),
     [show, toggle] = useState(false);
   const field = (k: string) => ({
@@ -277,7 +286,9 @@ function Filters({ jobs }: { jobs: Job[] }) {
         ? (b.match.score || 0) - (a.match.score || 0)
         : f.sort === "Deadline"
           ? (a.deadline || "z").localeCompare(b.deadline || "z")
-          : rank(b) - rank(a),
+          : applied
+            ? (b.applied || "").localeCompare(a.applied || "") || b.id - a.id
+            : rank(b) - rank(a),
   );
   return (
     <div className="panel">
@@ -287,7 +298,12 @@ function Filters({ jobs }: { jobs: Job[] }) {
           <input placeholder="Search jobs or companies" {...field("q")} />
         </label>
         <select aria-label="Sort" {...field("sort")}>
-          {["Recommended", "Latest", "Match score", "Deadline"].map((s) => (
+          {[
+            applied ? "Date applied" : "Recommended",
+            "Latest",
+            "Match score",
+            "Deadline",
+          ].map((s) => (
             <option key={s}>{s}</option>
           ))}
         </select>
@@ -340,7 +356,7 @@ function Filters({ jobs }: { jobs: Job[] }) {
 }
 export function Jobs({ sales = false }: { sales?: boolean }) {
   const { d, scan, open, go } = useApp();
-  const jobs = d.jobs.filter((j) => j.sales === sales && verified(j));
+  const jobs = d.jobs.filter((j) => j.sales === sales && fresh(j));
   return (
     <div className="stack">
       <div className="row wrap">
@@ -383,6 +399,49 @@ export function Jobs({ sales = false }: { sales?: boolean }) {
         </p>
       )}
       <Filters jobs={jobs} />
+    </div>
+  );
+}
+export function AppliedJobs() {
+  const { d, go } = useApp();
+  const [category, setCategory] = useState("all");
+  const all = d.jobs.filter(submitted);
+  const jobs = all.filter(
+    (j) => category === "all" || j.sales === (category === "sales"),
+  );
+  return (
+    <div className="stack">
+      <div className="row wrap">
+        <select
+          className="roleFilter"
+          aria-label="Applied job category"
+          value={category}
+          onChange={(e) => setCategory(e.target.value)}
+        >
+          <option value="all">All roles · {all.length}</option>
+          <option value="technical">
+            Technical · {all.filter((j) => !j.sales).length}
+          </option>
+          <option value="sales">
+            Sales · {all.filter((j) => j.sales).length}
+          </option>
+        </select>
+        <button className="outline" onClick={() => go("Applications")}>
+          <Columns3 />
+          View pipeline
+        </button>
+      </div>
+      <p>
+        Applications you sent, including later stages and closed postings. Mark
+        a role as Applied after you submit it on the employer site.
+      </p>
+      {jobs.length ? (
+        <Filters jobs={jobs} applied />
+      ) : (
+        <div className="panel empty">
+          No applications recorded in this category.
+        </div>
+      )}
     </div>
   );
 }
@@ -868,6 +927,20 @@ export function JobPanel({ job, edit }: { job: Partial<Job>; edit: boolean }) {
         <button className="outline" onClick={() => open(j, true)}>
           Edit
         </button>
+        {!submitted(j) &&
+          !expired(j) &&
+          stages.slice(0, 4).includes(j.status) && (
+            <button
+              className="outline"
+              onClick={() =>
+                run(async () => {
+                  await save({ ...j, status: "Applied" });
+                }, "Recorded in Applied jobs")
+              }
+            >
+              Mark as applied
+            </button>
+          )}
         {j.url && (
           <a
             className={

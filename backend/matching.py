@@ -3,10 +3,6 @@ import os
 from functools import lru_cache
 from pathlib import Path
 
-import numpy as np
-import onnxruntime as ort
-from tokenizers import Tokenizer
-
 from .discovery import city_rank, is_sales
 from .resume import TERMS, contains, order
 
@@ -32,6 +28,10 @@ SALES_TERMS = [
 
 @lru_cache(maxsize=1)
 def model():
+    # Startup, sign-in and the dashboard do not run inference.
+    import onnxruntime as ort
+    from tokenizers import Tokenizer
+
     tokenizer = Tokenizer.from_file(".models/tokenizer.json")
     tokenizer.enable_truncation(max_length=192)
     tokenizer.enable_padding()
@@ -47,6 +47,8 @@ def model():
 
 @lru_cache(maxsize=512)
 def embed(text):
+    import numpy as np
+
     tokenizer, encoder = model()
     words = text.split()
     chunks = [" ".join(words[i : i + 100]) for i in range(0, len(words), 85)]

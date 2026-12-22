@@ -313,6 +313,15 @@ class TestWorkspace(unittest.TestCase):
             self.assertEqual(restored["availability"], "Verified")
             self.assertFalse(restored["expiredAt"])
             self.assertEqual(restored["status"], "Saved")
+            client.post(
+                "/api/jobs/" + str(restored["id"]),
+                json=dict(restored, status="Applied"),
+            ).raise_for_status()
+            refresh([], [])
+            reapplied = refresh([entry], [])
+            self.assertEqual(reapplied["status"], "Applied")
+            self.assertTrue(reapplied["applied"])
+            self.assertEqual(len(client.get("/api/state").json()["jobs"]), 1)
             ended = refresh([dict(entry, deadline="2001-04-01")], [])
             self.assertEqual(ended["availability"], "Expired")
             self.assertEqual(ended["notes"], "Keep")

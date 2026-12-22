@@ -6,6 +6,7 @@ import {
   Compass,
   Handshake,
   PanelsTopLeft,
+  Send,
   CalendarDays,
   ChartNoAxesCombined,
   Files,
@@ -33,6 +34,8 @@ import {
 } from "lucide-react";
 import {
   verified,
+  submitted,
+  fresh,
   expired,
   api,
   Data,
@@ -48,7 +51,15 @@ import {
   download,
   useApp,
 } from "./lib";
-import { Jobs, JobPanel, Rows, Pipeline, Assistant, ExpiredJobs } from "./jobs";
+import {
+  Jobs,
+  JobPanel,
+  Rows,
+  Pipeline,
+  Assistant,
+  ExpiredJobs,
+  AppliedJobs,
+} from "./jobs";
 import { Analytics, Calendar, Resumes, Week, Activity } from "./workspace";
 
 const nav = [
@@ -56,6 +67,7 @@ const nav = [
   ["Technical jobs", Compass],
   ["Sales jobs", Handshake],
   ["Applications", PanelsTopLeft],
+  ["Applied jobs", Send],
   ["Expired", Archive],
   ["Calendar", CalendarDays],
   ["Analytics", ChartNoAxesCombined],
@@ -338,7 +350,7 @@ function Overview() {
     .filter(
       (j) =>
         j.status === "Discovered" &&
-        verified(j) &&
+        fresh(j) &&
         !j.match.risk &&
         j.sales === sales &&
         !j.match.warnings.some((w) => /graduation/.test(w)) &&
@@ -409,7 +421,7 @@ function Overview() {
               className="panel metric"
               key={i}
               onClick={() =>
-                go([destination, "Applications", "Calendar", "Analytics"][k])
+                go([destination, "Applied jobs", "Calendar", "Analytics"][k])
               }
             >
               <i className={"tone t" + k}>
@@ -608,12 +620,24 @@ export default function Page() {
     [query, setQuery] = useState(""),
     [collapsed, collapse] = useState(false);
   const dlg = useRef<HTMLDialogElement>(null);
+  const [disconnected, setDisconnected] = useState(false);
+  const stateRequest = useRef(0);
   async function reload() {
+    const id = ++stateRequest.current;
     try {
-      setD(await api("state"));
+      const data = await api("state");
+      if (id !== stateRequest.current) return;
+      setD(data);
+      setDisconnected(false);
     } catch (e) {
-      setD(null);
-      if ((e as Error).message !== "Sign in to continue") throw e;
+      if (id !== stateRequest.current) return;
+      if ((e as Error).message === "Sign in to continue") {
+        setD(null);
+        setDisconnected(false);
+      } else {
+        setDisconnected(true);
+        throw e;
+      }
     }
   }
   async function run(fn: () => Promise<void>, msg?: string) {
@@ -629,6 +653,14 @@ export default function Page() {
     }
   }
   useEffect(() => {
+    if (
+      process.env.NEXT_PUBLIC_ORBIT_HOSTED === "1" &&
+      "serviceWorker" in navigator
+    ) {
+      navigator.serviceWorker
+        .register("/recovery.js", { updateViaCache: "none" })
+        .catch(() => {});
+    }
     setDark(localStorage.theme === "dark");
     reload().catch((e) => toast(e.message));
     const key = (e: KeyboardEvent) => {
@@ -705,8 +737,28 @@ export default function Page() {
     return (
       <div className={dark ? "dark" : ""}>
         {d === undefined ? (
-          <div className="empty">
-            <LoaderCircle className="spin" />
+          <div className="empty" role="status">
+            {disconnected ? (
+              <>
+                <p>Orbit couldn’t reach the server.</p>
+                <button
+                  className="primary"
+                  onClick={() => {
+                    setDisconnected(false);
+                    void run(reload);
+                  }}
+                >
+                  Try again
+                </button>
+              </>
+            ) : (
+              <>
+                <LoaderCircle className="spin" />
+                <p>
+                  Connecting to Orbit… The server can take a minute to wake up.
+                </p>
+              </>
+            )}
           </div>
         ) : (
           <Login
@@ -758,24 +810,13 @@ export default function Page() {
                 <Icon />
                 <span>{s}</span>
                 {i === 1 && (
-                  <b>
-                    {
-                      d.jobs.filter(
-                        (j) =>
-                          !j.sales && verified(j) && j.status === "Discovered",
-                      ).length
-                    }
-                  </b>
+                  <b>{d.jobs.filter((j) => !j.sales && fresh(j)).length}</b>
                 )}
                 {s === "Sales jobs" && (
-                  <b>
-                    {
-                      d.jobs.filter(
-                        (j) =>
-                          j.sales && verified(j) && j.status === "Discovered",
-                      ).length
-                    }
-                  </b>
+                  <b>{d.jobs.filter((j) => j.sales && fresh(j)).length}</b>
+                )}
+                {s === "Applied jobs" && (
+                  <b>{d.jobs.filter(submitted).length}</b>
                 )}
                 {s === "Expired" && <b>{d.jobs.filter(expired).length}</b>}
                 {s === "AI assistant" && <span className="ai">AI</span>}
@@ -787,6 +828,8 @@ export default function Page() {
               onClick={() =>
                 run(async () => {
                   await api("logout", {});
+                  stateRequest.current++;
+                  setDisconnected(false);
                   setD(null);
                   setMenu(false);
                   setSel({});
@@ -867,6 +910,14 @@ export default function Page() {
             </button>
           </header>
           <main key={page}>
+            {disconnected && (
+              <div className="warning" role="status">
+                Connection interrupted. Displaying your last loaded workspace.{" "}
+                <button className="link" onClick={() => void run(reload)}>
+                  Reconnect
+                </button>
+              </div>
+            )}
             {page !== "Overview" && (
               <div className="heading">
                 <h1>{page}</h1>
@@ -888,6 +939,8 @@ export default function Page() {
               <Jobs sales />
             ) : page === "Applications" ? (
               <Pipeline />
+            ) : page === "Applied jobs" ? (
+              <AppliedJobs />
             ) : page === "Expired" ? (
               <ExpiredJobs />
             ) : page === "Analytics" ? (

@@ -25,6 +25,12 @@ In **My resumes**, keep the source files you want to compare, such as an enginee
 3. Bookmark a job to move it into Applications. Open it to change stages, use Edit for dates, recruiter, pay and notes, or log responses in History. Stage changes only update your records. They never submit anything. Calendar suggests a follow-up seven days after an application without a recorded response. Notifications are in-app. Find closed postings in **Expired**.
 4. Open a role to prepare its PDF automatically. Review **Suggested resume changes** and **Prepare**. Record the version actually used. Drafts supports job description review, cover letters, application evidence, recruiter messages and follow-ups. Review and send manually.
 
+## Applied jobs
+
+After submitting on an employer site, open the role and select **Mark as applied**, or choose **Applied** in the status menu. Orbit records the application date and removes the role from fresh Technical and Sales results. Use **Applied jobs** to search those records, sort by application date, and filter by category or stage. An interview, rejection, expired posting or reopened listing does not put the application back in the fresh feed.
+
+**Apply** only opens the listing in hosted Orbit. Closing the employer tab or starting autofill does not prove that you sent an application.
+
 ## Search, verification and history
 
 Each role appears in one category. Titles containing sales, business development, account executive, presales and solutions engineering usually go to Sales. Other relevant engineering and technical titles go to Technical. For hybrids use **Edit → Job category**. The Overview tabs show up to seven new early-career matches per category. The main sections include verified roles at other experience levels. Check eligibility warnings and use the years filter. **Applications** has separate Technical and Sales filters as well as a combined board. The CSV export respects the selected category.

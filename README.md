@@ -84,6 +84,10 @@ The launcher starts both servers, opens the browser and stops both when you pres
 
 Use the eye button next to any password field to check the value. Each field starts masked and toggles independently.
 
+### After you apply
+
+Use **Mark as applied** in the job details after sending the form yourself. **Applied jobs** lists submitted roles by application date and includes later stages, even when the listing closes. **Technical jobs**, **Sales jobs** and fresh recommendations skip them after each refresh. The **Applications** board remains available for managing all active stages. Opening a listing alone never records a submission.
+
 ## Optional features
 
 | Feature | How to enable it |
@@ -118,6 +122,8 @@ The interface uses React, TypeScript, Tailwind CSS and Recharts. SQLAlchemy stor
 | The page opens but sign-in fails | Check the [API and proxy](docs/DEVELOPMENT.md#check-the-connection). Use the same hostname throughout your session. |
 | The feed is empty | Refresh the feeds, check board errors and remove restrictive filters. Only recently verified openings appear. |
 | A resume has missing text or Apply is unavailable | See [resume checks and autofill limits](docs/USER_GUIDE.md#troubleshooting). |
+
+Hosted Orbit retries temporary gateway errors on return visits in supported browsers. The first visit after a free server goes idle can take about a minute. Wait and reload once if the hosting provider shows an error before the app opens. The recovery worker stores no account data and never replays form submissions.
 
 ## Privacy and project documentation
 

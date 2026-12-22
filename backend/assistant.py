@@ -145,6 +145,8 @@ def answer(p, jobs, job, kind, question, cloud):
             j
             for j in jobs
             if status(j.fields, j.match) == "Verified"
+            and not j.fields.get("applied")
+            and "Applied" not in j.fields.get("history", [])
             and j.fields["status"]
             in ("Discovered", "Interested", "Saved", "Ready to Apply")
         ),

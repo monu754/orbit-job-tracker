@@ -131,18 +131,26 @@ export const verified = (j: Job) =>
   Date.now() < j.verification.at * 1000 + 21600000 &&
   !expired(j) &&
   !j.match.risk;
+// A recorded application stays submitted through later stages, even when
+// its employer listing is reverified or the job is moved on the board.
+export const submitted = (j: Job) =>
+  Boolean(j.applied) ||
+  stages.slice(4, 10).includes(j.status) ||
+  j.history.includes("Applied");
+export const fresh = (j: Job) =>
+  verified(j) && !submitted(j) && stages.slice(0, 4).includes(j.status);
 export const responded = (j: Job, d: Data) =>
   j.history.some((s) => stages.slice(5, 10).includes(s)) ||
   d.events.some((e) => e.job === j.id && e.kind === "Recruiter response");
 export const stats = (d: Data) => {
   const jobs = d.jobs,
-    ap = jobs.filter((j) => j.applied),
+    ap = jobs.filter(submitted),
     replies = ap.filter((j) => responded(j, d)),
     shortlist = jobs.filter((j) =>
       j.history.some((s) => stages.slice(5, 9).includes(s)),
     );
   return [
-    jobs.filter(verified).length,
+    jobs.filter(fresh).length,
     ap.length,
     jobs.filter((j) => !expired(j) && stages.slice(1, 4).includes(j.status))
       .length,
@@ -159,7 +167,7 @@ export const stats = (d: Data) => {
   ];
 };
 export const labels = [
-  "Verified jobs",
+  "Fresh jobs",
   "Applications sent",
   "Pending",
   "Shortlisted",
@@ -203,13 +211,38 @@ export function rank(j: Job) {
     (j.salary && !/unpaid/i.test(j.salary) ? 5 : 0)
   );
 }
+async function readWorkspace(path: string, options: RequestInit) {
+  // Only these read-only requests may be retried during a hosting cold start.
+  for (const delay of [0, 1500, 3000, 6000, 10000]) {
+    if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+    try {
+      const response = await fetch(path, {
+        ...options,
+        signal: AbortSignal.timeout(30000),
+      });
+      if (
+        ![502, 503, 504].includes(response.status) &&
+        (!response.ok ||
+          response.headers.get("content-type")?.includes("application/json"))
+      )
+        return response;
+    } catch {
+      if (!navigator.onLine) break;
+    }
+  }
+  throw Error("Orbit couldn’t connect. Check your connection and try again.");
+}
 export async function api(
   path: string,
   body?: unknown,
   method = body === undefined ? "GET" : "POST",
 ) {
   const file = body instanceof FormData;
-  const res = await fetch("/api/" + path, {
+  const request =
+    method === "GET" && ["state", "auth/options"].includes(path)
+      ? readWorkspace
+      : fetch;
+  const res = await request("/api/" + path, {
     method,
     headers: {
       "X-Orbit": "1",
@@ -221,6 +254,8 @@ export async function api(
     cache: "no-store",
   });
   const value = await res.json().catch(() => null);
+  if (res.ok && path === "state" && !value?.jobs)
+    throw Error("Workspace unavailable. Try again.");
   if (!res.ok)
     throw Error(
       Array.isArray(value?.detail)
